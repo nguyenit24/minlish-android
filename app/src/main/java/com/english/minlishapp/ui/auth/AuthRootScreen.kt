@@ -1,0 +1,440 @@
+package com.english.minlishapp.ui.auth
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.english.minlishapp.ui.main.MainScreen
+import kotlinx.coroutines.delay
+
+private object AuthRoute {
+    const val LOGIN = "login"
+    const val REGISTER = "register"
+    const val PROFILE = "profile"
+    const val MAIN = "main"
+}
+
+private data class AuthBannerState(
+    val id: Int,
+    val message: String,
+    val containerColor: Color,
+    val contentColor: Color
+)
+
+private val LevelOptions = listOf("A1", "A2", "B1", "B2", "C1", "C2")
+
+@Composable
+fun AuthRootScreen(
+    viewModel: AuthViewModel,
+    onGoogleSignInClick: () -> Unit
+) {
+    val navController = rememberNavController()
+    val authState by viewModel.authState.collectAsState()
+    val successContainer = MaterialTheme.colorScheme.primaryContainer
+    val successContent = MaterialTheme.colorScheme.onPrimaryContainer
+    val infoContainer = MaterialTheme.colorScheme.secondaryContainer
+    val infoContent = MaterialTheme.colorScheme.onSecondaryContainer
+    val errorContainer = MaterialTheme.colorScheme.errorContainer
+    val errorContent = MaterialTheme.colorScheme.onErrorContainer
+
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var profileName by remember { mutableStateOf("") }
+    var learningGoal by remember { mutableStateOf("") }
+    var level by remember { mutableStateOf("A1") }
+    var goMainAfterProfileSave by remember { mutableStateOf(false) }
+    var bannerCounter by remember { mutableStateOf(0) }
+    var bannerState by remember { mutableStateOf<AuthBannerState?>(null) }
+
+    fun showBanner(message: String, containerColor: Color, contentColor: Color) {
+        bannerCounter += 1
+        bannerState = AuthBannerState(
+            id = bannerCounter,
+            message = message,
+            containerColor = containerColor,
+            contentColor = contentColor
+        )
+    }
+
+    LaunchedEffect(authState) {
+        when (val state = authState) {
+            is AuthState.Success -> {
+                showBanner(
+                    message = state.message ?: "Thao tác thành công",
+                    containerColor = successContainer,
+                    contentColor = successContent
+                )
+                val profile = state.userData.profile
+                profileName = profile?.name.orEmpty()
+                learningGoal = profile?.learningGoal.orEmpty()
+                level = profile?.level?.ifBlank { "A1" } ?: "A1"
+                password = ""
+                name = ""
+
+                if (goMainAfterProfileSave) {
+                    navController.navigate(AuthRoute.MAIN) {
+                        launchSingleTop = true
+                    }
+                    goMainAfterProfileSave = false
+                } else {
+                    navController.navigate(AuthRoute.PROFILE) {
+                        launchSingleTop = true
+                    }
+                }
+            }
+
+            is AuthState.Info -> {
+                showBanner(
+                    message = state.message,
+                    containerColor = infoContainer,
+                    contentColor = infoContent
+                )
+                password = ""
+                name = ""
+                navController.navigate(AuthRoute.LOGIN) {
+                    launchSingleTop = true
+                }
+            }
+
+            is AuthState.Error -> showBanner(
+                message = state.errorMsg,
+                containerColor = errorContainer,
+                contentColor = errorContent
+            )
+            else -> Unit
+        }
+    }
+
+    LaunchedEffect(bannerState?.id) {
+        val currentId = bannerState?.id ?: return@LaunchedEffect
+        delay(2000)
+        if (bannerState?.id == currentId) {
+            bannerState = null
+        }
+    }
+
+    Scaffold { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            NavHost(
+                navController = navController,
+                startDestination = AuthRoute.LOGIN,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                composable(AuthRoute.LOGIN) {
+                    AuthFormCard(
+                        title = "MinLish",
+                        subtitle = "Đăng nhập để tiếp tục học tiếng Anh",
+                        content = {
+                            AuthInputField(value = email, onValueChange = { email = it }, label = "Email")
+                            Spacer(modifier = Modifier.height(12.dp))
+                            AuthInputField(
+                                value = password,
+                                onValueChange = { password = it },
+                                label = "Mật khẩu",
+                                isPassword = true
+                            )
+                            Spacer(modifier = Modifier.height(18.dp))
+
+                            Button(
+                                onClick = { viewModel.login(email.trim(), password) },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = authState !is AuthState.Loading
+                            ) {
+                                Text("Đăng nhập")
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            OutlinedButton(
+                                onClick = onGoogleSignInClick,
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = authState !is AuthState.Loading
+                            ) {
+                                Text("Đăng nhập bằng Google")
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            TextButton(onClick = { navController.navigate(AuthRoute.REGISTER) { launchSingleTop = true } }) {
+                                Text("Chưa có tài khoản? Đăng ký ngay")
+                            }
+                        },
+                        trailingState = authState
+                    )
+                }
+
+                composable(AuthRoute.REGISTER) {
+                    AuthFormCard(
+                        title = "Tạo tài khoản",
+                        subtitle = "Tạo tài khoản mới trong vài giây",
+                        content = {
+                            AuthInputField(value = name, onValueChange = { name = it }, label = "Họ và tên")
+                            Spacer(modifier = Modifier.height(12.dp))
+                            AuthInputField(value = email, onValueChange = { email = it }, label = "Email")
+                            Spacer(modifier = Modifier.height(12.dp))
+                            AuthInputField(
+                                value = password,
+                                onValueChange = { password = it },
+                                label = "Mật khẩu",
+                                isPassword = true
+                            )
+                            Spacer(modifier = Modifier.height(18.dp))
+
+                            Button(
+                                onClick = { viewModel.register(email.trim(), password, name.trim()) },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = authState !is AuthState.Loading
+                            ) {
+                                Text("Đăng ký")
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            TextButton(onClick = { navController.navigate(AuthRoute.LOGIN) { launchSingleTop = true } }) {
+                                Text("Đã có tài khoản? Quay lại đăng nhập")
+                            }
+                        },
+                        trailingState = authState
+                    )
+                }
+
+                composable(AuthRoute.PROFILE) {
+                    AuthFormCard(
+                        title = "Hồ sơ người dùng",
+                        subtitle = "Hoàn thiện hồ sơ học tập của bạn",
+                        content = {
+                            AuthInputField(value = profileName, onValueChange = { profileName = it }, label = "Tên hiển thị")
+                            Spacer(modifier = Modifier.height(12.dp))
+                            AuthInputField(value = learningGoal, onValueChange = { learningGoal = it }, label = "Mục tiêu học (IELTS, giao tiếp...)")
+                            Spacer(modifier = Modifier.height(12.dp))
+                            LevelSelectorField(
+                                selectedLevel = level,
+                                onLevelSelected = { level = it }
+                            )
+                            Spacer(modifier = Modifier.height(18.dp))
+
+                            Button(
+                                onClick = {
+                                    goMainAfterProfileSave = true
+                                    viewModel.updateProfile(profileName.trim(), learningGoal.trim(), level.trim())
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = authState !is AuthState.Loading
+                            ) {
+                                Text("Lưu hồ sơ và vào màn hình chính")
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            TextButton(onClick = { navController.navigate(AuthRoute.MAIN) { launchSingleTop = true } }) {
+                                Text("Bỏ qua và vào màn hình chính")
+                            }
+
+                            TextButton(onClick = { navController.navigate(AuthRoute.LOGIN) { launchSingleTop = true } }) {
+                                Text("Đăng xuất tài khoản")
+                            }
+                        },
+                        trailingState = authState
+                    )
+                }
+
+                composable(AuthRoute.MAIN) {
+                    MainScreen(
+                        userName = profileName.ifBlank { email },
+                        onOpenProfile = { navController.navigate(AuthRoute.PROFILE) { launchSingleTop = true } },
+                        onLogout = {
+                            email = ""
+                            password = ""
+                            name = ""
+                            profileName = ""
+                            learningGoal = ""
+                            level = ""
+                            navController.navigate(AuthRoute.LOGIN) {
+                                launchSingleTop = true
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    inclusive = false
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+
+            bannerState?.let { banner ->
+                AuthMessageBanner(
+                    message = banner.message,
+                    containerColor = banner.containerColor,
+                    contentColor = banner.contentColor,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 24.dp, end = 18.dp)
+                        .widthIn(max = 280.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthFormCard(
+    title: String,
+    subtitle: String,
+    content: @Composable () -> Unit,
+    trailingState: AuthState
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+                content()
+                Spacer(modifier = Modifier.height(16.dp))
+
+                when (trailingState) {
+                    is AuthState.Loading -> CircularProgressIndicator()
+                    else -> Spacer(modifier = Modifier.height(1.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    isPassword: Boolean = false
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None
+    )
+}
+
+@Composable
+private fun LevelSelectorField(
+    selectedLevel: String,
+    onLevelSelected: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Trình độ: ${selectedLevel.ifBlank { "A1" }}")
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            LevelOptions.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        onLevelSelected(option)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthMessageBanner(
+    message: String,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = containerColor,
+        contentColor = contentColor,
+        shape = MaterialTheme.shapes.medium,
+        shadowElevation = 8.dp,
+        modifier = modifier
+    ) {
+        Text(
+            text = message,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            textAlign = TextAlign.Center,
+            fontSize = 14.sp
+        )
+    }
+}
+
