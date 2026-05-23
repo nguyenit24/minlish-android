@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 fun MainScreen(
     userName: String,
     onOpenProfile: () -> Unit,
+    onOpenProgress: () -> Unit,
     onLogout: () -> Unit
 ) {
     Scaffold { innerPadding ->
@@ -72,6 +73,7 @@ fun MainScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Card(
+                onClick = onOpenProgress,
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
             ) {

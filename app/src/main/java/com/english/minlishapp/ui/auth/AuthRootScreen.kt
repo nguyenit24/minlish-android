@@ -48,6 +48,7 @@ private object AuthRoute {
     const val REGISTER = "register"
     const val PROFILE = "profile"
     const val MAIN = "main"
+    const val PROGRESS = "progress"
 }
 
 private data class AuthBannerState(
@@ -283,6 +284,7 @@ fun AuthRootScreen(
                     MainScreen(
                         userName = profileName.ifBlank { email },
                         onOpenProfile = { navController.navigate(AuthRoute.PROFILE) { launchSingleTop = true } },
+                        onOpenProgress = { navController.navigate(AuthRoute.PROGRESS) { launchSingleTop = true } },
                         onLogout = {
                             email = ""
                             password = ""
@@ -297,6 +299,16 @@ fun AuthRootScreen(
                                 }
                             }
                         }
+                    )
+                }
+
+                composable(AuthRoute.PROGRESS) {
+                    val progressRepo = remember { com.english.minlishapp.data.repository.ProgressRepository() }
+                    val progressViewModel = remember { com.english.minlishapp.ui.progress.ProgressViewModel(progressRepo) }
+
+                    com.english.minlishapp.ui.progress.ProgressDashboardScreen(
+                        viewModel = progressViewModel,
+                        onBackToMain = { navController.navigate(AuthRoute.MAIN) { launchSingleTop = true } }
                     )
                 }
             }
