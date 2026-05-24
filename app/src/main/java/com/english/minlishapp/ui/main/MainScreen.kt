@@ -1,5 +1,6 @@
 package com.english.minlishapp.ui.main
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 fun MainScreen(
     userName: String,
     onOpenProfile: () -> Unit,
+    onOpenVocabulary: () -> Unit,
     onLogout: () -> Unit
 ) {
     Scaffold { innerPadding ->
@@ -86,15 +88,24 @@ fun MainScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenVocabulary() },
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
             ) {
-                Text(
-                    text = "Từ vựng và luyện tập",
-                    modifier = Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                )
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Từ vựng và luyện tập",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Quản lý các bộ từ vựng của bạn, thêm từ mới và học thông minh.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
