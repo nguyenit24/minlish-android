@@ -52,6 +52,7 @@ private object AuthRoute {
     const val REGISTER = "register"
     const val PROFILE = "profile"
     const val MAIN = "main"
+    const val PROGRESS = "progress"
     const val VOCABULARY_DECKS = "vocabulary_decks"
     const val VOCABULARY_WORDS = "vocabulary_words/{deckId}"
     const val FLASHCARD = "flashcard/{deckId}"
@@ -297,6 +298,7 @@ fun AuthRootScreen(
                         userName = profileName.ifBlank { email },
                         todayPlan = uiState.todayPlan,
                         onOpenProfile = { navController.navigate(AuthRoute.PROFILE) { launchSingleTop = true } },
+                        onOpenProgress = { navController.navigate(AuthRoute.PROGRESS) { launchSingleTop = true } },
                         onOpenVocabulary = { navController.navigate(AuthRoute.VOCABULARY_DECKS) { launchSingleTop = true } },
                         onStartTodayLesson = { navController.navigate("flashcard/today") { launchSingleTop = true } },
                         onLogout = {
@@ -313,6 +315,16 @@ fun AuthRootScreen(
                                 }
                             }
                         }
+                    )
+                }
+
+                composable(AuthRoute.PROGRESS) {
+                    val progressRepo = remember { com.english.minlishapp.data.repository.ProgressRepository() }
+                    val progressViewModel = remember { com.english.minlishapp.ui.progress.ProgressViewModel(progressRepo) }
+
+                    com.english.minlishapp.ui.progress.ProgressDashboardScreen(
+                        viewModel = progressViewModel,
+                        onBackToMain = { navController.navigate(AuthRoute.MAIN) { launchSingleTop = true } }
                     )
                 }
 
@@ -500,4 +512,3 @@ private fun AuthMessageBanner(
         )
     }
 }
-

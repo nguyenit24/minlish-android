@@ -27,6 +27,7 @@ fun MainScreen(
     userName: String,
     todayPlan: com.english.minlishapp.data.network.DailyPlanResponse?,
     onOpenProfile: () -> Unit,
+    onOpenProgress: () -> Unit,
     onOpenVocabulary: () -> Unit,
     onStartTodayLesson: () -> Unit,
     onLogout: () -> Unit
@@ -112,6 +113,7 @@ fun MainScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Card(
+                onClick = onOpenProgress,
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
             ) {
@@ -166,4 +168,3 @@ fun MainScreen(
         }
     }
 }
-
