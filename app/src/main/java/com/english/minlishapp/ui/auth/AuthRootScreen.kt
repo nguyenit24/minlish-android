@@ -54,6 +54,7 @@ private object AuthRoute {
     const val MAIN = "main"
     const val VOCABULARY_DECKS = "vocabulary_decks"
     const val VOCABULARY_WORDS = "vocabulary_words/{deckId}"
+    const val FLASHCARD = "flashcard/{deckId}"
 }
 
 private data class AuthBannerState(
@@ -288,10 +289,16 @@ fun AuthRootScreen(
                 }
 
                 composable(AuthRoute.MAIN) {
+                    val uiState by wordViewModel.wordUiState.collectAsState()
+                    LaunchedEffect(Unit) {
+                        wordViewModel.loadTodayPlan()
+                    }
                     MainScreen(
                         userName = profileName.ifBlank { email },
+                        todayPlan = uiState.todayPlan,
                         onOpenProfile = { navController.navigate(AuthRoute.PROFILE) { launchSingleTop = true } },
                         onOpenVocabulary = { navController.navigate(AuthRoute.VOCABULARY_DECKS) { launchSingleTop = true } },
+                        onStartTodayLesson = { navController.navigate("flashcard/today") { launchSingleTop = true } },
                         onLogout = {
                             email = ""
                             password = ""
@@ -324,7 +331,35 @@ fun AuthRootScreen(
                     WordListScreen(
                         deckId = deckId,
                         viewModel = wordViewModel,
-                        onBack = { navController.popBackStack() }
+                        onBack = { navController.popBackStack() },
+                        onStartFlashcard = { navController.navigate("flashcard/$deckId") { launchSingleTop = true } }
+                    )
+                }
+
+                composable(AuthRoute.FLASHCARD) { backStackEntry ->
+                    val uiState by wordViewModel.wordUiState.collectAsState()
+                    val deckId = backStackEntry.arguments?.getString("deckId").orEmpty()
+                    
+                    val wordsToLearn = if (deckId == "today") {
+                        val plan = uiState.todayPlan
+                        (plan?.newWords.orEmpty() + plan?.reviewWords.orEmpty())
+                    } else {
+                        uiState.words
+                    }
+                    val deckName = if (deckId == "today") "Bài học hôm nay" else (uiState.currentDeck?.name ?: "Flashcard")
+                    
+                    com.english.minlishapp.ui.flashcard.FlashcardScreen(
+                        words = wordsToLearn,
+                        deckName = deckName,
+                        onBack = { navController.popBackStack() },
+                        onReview = { wordId, quality ->
+                            val targetDeckId = if (deckId == "today") {
+                                wordsToLearn.find { it.id == wordId }?.deckId ?: ""
+                            } else {
+                                deckId
+                            }
+                            wordViewModel.reviewWord(targetDeckId, wordId, quality) {}
+                        }
                     )
                 }
             }

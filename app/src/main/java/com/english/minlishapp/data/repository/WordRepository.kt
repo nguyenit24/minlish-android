@@ -87,10 +87,21 @@ class WordRepository(
         }
     }
 
-    suspend fun deleteWord(id: String, deckId: String, token: String? = null): Boolean =
+    suspend fun deleteWord(wordId: String, deckId: String, token: String?): Boolean =
         withContext(Dispatchers.IO) {
-            val response = apiService.deleteWord("Bearer $token", id)
+            val authHeader = "Bearer $token"
+            val response = apiService.deleteWord(authHeader, wordId)
             return@withContext response.isSuccessful
+        }
+
+    suspend fun reviewWord(deckId: String, wordId: String, quality: Int, token: String?): Word? =
+        withContext(Dispatchers.IO) {
+            val authHeader = "Bearer $token"
+            val response = apiService.reviewWord(authHeader, wordId, com.english.minlishapp.data.network.ReviewRequest(quality))
+            if (response.isSuccessful) {
+                return@withContext response.body()
+            }
+            return@withContext null
         }
 
     suspend fun importWords(deckId: String, newWords: List<Word>, token: String? = null): Boolean =
@@ -104,5 +115,14 @@ class WordRepository(
             }
             val response = apiService.importWords("Bearer $token", deckId, wordsToInsert)
             return@withContext response.isSuccessful
+        }
+
+    suspend fun getTodayWords(token: String?): com.english.minlishapp.data.network.DailyPlanResponse? =
+        withContext(Dispatchers.IO) {
+            val response = apiService.getTodayWords("Bearer $token")
+            if (response.isSuccessful) {
+                return@withContext response.body()
+            }
+            return@withContext null
         }
 }

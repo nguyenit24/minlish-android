@@ -31,7 +31,8 @@ import com.english.minlishapp.data.model.Word
 fun WordListScreen(
     deckId: String,
     viewModel: WordViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onStartFlashcard: () -> Unit
 ) {
     val uiState by viewModel.wordUiState.collectAsState()
     val context = LocalContext.current
@@ -82,6 +83,9 @@ fun WordListScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onStartFlashcard) {
+                        Icon(imageVector = Icons.Default.PlayArrow, contentDescription = "Học Flashcard")
+                    }
                     IconButton(onClick = { viewModel.loadWords(deckId) }) {
                         Icon(imageVector = Icons.Default.Search, contentDescription = "Search")
                     }

@@ -25,8 +25,10 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun MainScreen(
     userName: String,
+    todayPlan: com.english.minlishapp.data.network.DailyPlanResponse?,
     onOpenProfile: () -> Unit,
     onOpenVocabulary: () -> Unit,
+    onStartTodayLesson: () -> Unit,
     onLogout: () -> Unit
 ) {
     Scaffold { innerPadding ->
@@ -63,12 +65,48 @@ fun MainScreen(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
-                Text(
-                    text = "Bài học hôm nay",
-                    modifier = Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Bài học hôm nay",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    if (todayPlan != null) {
+                        Text(
+                            text = "🔹 Từ mới: ${todayPlan.newWords.size} từ",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = "🔸 Cần ôn tập: ${todayPlan.reviewWords.size} từ",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        if (todayPlan.newWords.isEmpty() && todayPlan.reviewWords.isEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Tuyệt vời, bạn đã hoàn thành bài học hôm nay!",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = onStartTodayLesson,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Bắt đầu học ngay")
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "Đang tải...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
