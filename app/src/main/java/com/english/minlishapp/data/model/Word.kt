@@ -13,5 +13,13 @@ data class Word(
     @SerializedName("collocation") val collocation: String = "",
     @SerializedName("relatedWords") val relatedWords: String = "",
     @SerializedName("note") val note: String = "",
-    @SerializedName("createdAt") val createdAt: Long = System.currentTimeMillis()
+    @SerializedName("createdAt") val createdAt: Long = System.currentTimeMillis(),
+    @SerializedName("srs") val srs: SrsData? = null
+)
+
+data class SrsData(
+    @SerializedName("repetition") val repetition: Int = 0,
+    @SerializedName("interval") val interval: Int = 0,
+    @SerializedName("easeFactor") val easeFactor: Float = 2.5f,
+    @SerializedName("nextReview") val nextReview: Long = 0L
 )

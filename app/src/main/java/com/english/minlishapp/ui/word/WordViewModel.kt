@@ -149,7 +149,50 @@ class WordViewModel(
         }
     }
 
+    fun reviewWord(deckId: String, wordId: String, quality: Int, onComplete: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                val token = getAuthToken()
+                val updatedWord = wordRepository.reviewWord(deckId, wordId, quality, token)
+                if (updatedWord != null) {
+                    val currentWords = _wordUiState.value.words.toMutableList()
+                    val index = currentWords.indexOfFirst { it.id == wordId }
+                    if (index != -1) {
+                        currentWords[index] = updatedWord
+                        _wordUiState.value = _wordUiState.value.copy(words = currentWords)
+                    }
+                }
+                onComplete()
+            } catch (e: Exception) {
+                Log.e(TAG, "Lỗi khi review từ vựng", e)
+                _wordUiState.value = _wordUiState.value.copy(
+                    errorMessage = "Lỗi khi cập nhật tiến độ học: ${e.localizedMessage}"
+                )
+            }
+        }
+    }
+
     fun clearWordMessages() {
         _wordUiState.value = _wordUiState.value.copy(errorMessage = null, successMessage = null)
+    }
+
+    fun loadTodayPlan() {
+        viewModelScope.launch {
+            _wordUiState.value = _wordUiState.value.copy(isLoading = true, errorMessage = null)
+            try {
+                val token = getAuthToken()
+                val plan = wordRepository.getTodayWords(token)
+                _wordUiState.value = _wordUiState.value.copy(
+                    isLoading = false,
+                    todayPlan = plan
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "Lỗi tải bài học hôm nay", e)
+                _wordUiState.value = _wordUiState.value.copy(
+                    isLoading = false,
+                    errorMessage = "Lỗi khi tải bài học hôm nay: ${e.localizedMessage}"
+                )
+            }
+        }
     }
 }

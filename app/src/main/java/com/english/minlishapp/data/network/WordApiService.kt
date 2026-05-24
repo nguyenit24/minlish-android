@@ -30,10 +30,30 @@ interface WordApiService {
         @Path("id") id: String
     ): Response<Map<String, String>>
 
+    @PUT("api/words/{id}/review")
+    suspend fun reviewWord(
+        @Header("Authorization") token: String,
+        @Path("id") wordId: String,
+        @Body request: ReviewRequest
+    ): Response<Word>
+
     @POST("api/decks/import/{deckId}")
     suspend fun importWords(
         @Header("Authorization") token: String,
         @Path("deckId") deckId: String,
         @Body words: List<Word>
     ): Response<Map<String, Any>>
+    @GET("api/words/today")
+    suspend fun getTodayWords(
+        @Header("Authorization") token: String
+    ): Response<DailyPlanResponse>
 }
+
+data class ReviewRequest(
+    val quality: Int
+)
+
+data class DailyPlanResponse(
+    val newWords: List<Word>,
+    val reviewWords: List<Word>
+)

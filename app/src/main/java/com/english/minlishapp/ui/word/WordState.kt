@@ -11,5 +11,6 @@ data class WordUiState(
     val currentDeck: Deck? = null,
     val words: List<Word> = emptyList(),
     val errorMessage: String? = null,
-    val successMessage: String? = null
+    val successMessage: String? = null,
+    val todayPlan: com.english.minlishapp.data.network.DailyPlanResponse? = null
 )
