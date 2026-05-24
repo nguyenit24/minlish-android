@@ -41,6 +41,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.english.minlishapp.ui.main.MainScreen
+import com.english.minlishapp.ui.deck.DeckListScreen
+import com.english.minlishapp.ui.deck.DeckViewModel
+import com.english.minlishapp.ui.word.WordListScreen
+import com.english.minlishapp.ui.word.WordViewModel
 import kotlinx.coroutines.delay
 
 private object AuthRoute {
@@ -48,6 +52,8 @@ private object AuthRoute {
     const val REGISTER = "register"
     const val PROFILE = "profile"
     const val MAIN = "main"
+    const val VOCABULARY_DECKS = "vocabulary_decks"
+    const val VOCABULARY_WORDS = "vocabulary_words/{deckId}"
 }
 
 private data class AuthBannerState(
@@ -62,6 +68,8 @@ private val LevelOptions = listOf("A1", "A2", "B1", "B2", "C1", "C2")
 @Composable
 fun AuthRootScreen(
     viewModel: AuthViewModel,
+    deckViewModel: DeckViewModel,
+    wordViewModel: WordViewModel,
     onGoogleSignInClick: () -> Unit
 ) {
     val navController = rememberNavController()
@@ -283,6 +291,7 @@ fun AuthRootScreen(
                     MainScreen(
                         userName = profileName.ifBlank { email },
                         onOpenProfile = { navController.navigate(AuthRoute.PROFILE) { launchSingleTop = true } },
+                        onOpenVocabulary = { navController.navigate(AuthRoute.VOCABULARY_DECKS) { launchSingleTop = true } },
                         onLogout = {
                             email = ""
                             password = ""
@@ -297,6 +306,25 @@ fun AuthRootScreen(
                                 }
                             }
                         }
+                    )
+                }
+
+                composable(AuthRoute.VOCABULARY_DECKS) {
+                    DeckListScreen(
+                        viewModel = deckViewModel,
+                        onDeckClick = { deckId ->
+                            navController.navigate("vocabulary_words/$deckId") { launchSingleTop = true }
+                        },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(AuthRoute.VOCABULARY_WORDS) { backStackEntry ->
+                    val deckId = backStackEntry.arguments?.getString("deckId").orEmpty()
+                    WordListScreen(
+                        deckId = deckId,
+                        viewModel = wordViewModel,
+                        onBack = { navController.popBackStack() }
                     )
                 }
             }

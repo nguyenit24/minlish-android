@@ -11,9 +11,13 @@ import androidx.credentials.GetCredentialRequest
 import androidx.lifecycle.lifecycleScope
 import com.english.minlishapp.data.network.RetrofitClient
 import com.english.minlishapp.data.repository.AuthRepository
+import com.english.minlishapp.data.repository.DeckRepository
+import com.english.minlishapp.data.repository.WordRepository
 import com.english.minlishapp.ui.auth.AuthViewModel
 import com.english.minlishapp.ui.auth.AuthRootScreen
 import com.english.minlishapp.ui.theme.MinLishAppTheme
+import com.english.minlishapp.ui.deck.DeckViewModel
+import com.english.minlishapp.ui.word.WordViewModel
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
@@ -29,10 +33,19 @@ class MainActivity : ComponentActivity() {
         val repository = AuthRepository(apiService)
         val viewModel = AuthViewModel(repository, applicationContext)
 
+        val deckApiService = RetrofitClient.deckApiService
+        val wordApiService = RetrofitClient.wordApiService
+        val deckRepository = DeckRepository(deckApiService)
+        val wordRepository = WordRepository(wordApiService)
+        val deckViewModel = DeckViewModel(deckRepository, wordRepository, applicationContext)
+        val wordViewModel = WordViewModel(wordRepository, deckRepository, applicationContext)
+
         setContent {
             MinLishAppTheme {
                 AuthRootScreen(
                     viewModel = viewModel,
+                    deckViewModel = deckViewModel,
+                    wordViewModel = wordViewModel,
                     onGoogleSignInClick = { triggerGoogleSignIn(viewModel) }
                 )
             }

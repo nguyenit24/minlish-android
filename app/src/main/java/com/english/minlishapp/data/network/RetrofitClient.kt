@@ -24,13 +24,24 @@ interface AuthApiService {
 }
 
 object RetrofitClient {
-    private const val BASE_URL = "http://192.168.1.13:3000/"
+    private const val BASE_URL = "http://192.168.1.35:3000/"
 
-    val instance: AuthApiService by lazy {
+    private val retrofit: Retrofit by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
-            .create(AuthApiService::class.java)
+    }
+
+    val instance: AuthApiService by lazy {
+        retrofit.create(AuthApiService::class.java)
+    }
+
+    val deckApiService: DeckApiService by lazy {
+        retrofit.create(DeckApiService::class.java)
+    }
+
+    val wordApiService: WordApiService by lazy {
+        retrofit.create(WordApiService::class.java)
     }
 }
