@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,18 +31,21 @@ import androidx.compose.ui.unit.sp
 import com.english.minlishapp.data.model.DashboardStats
 import com.english.minlishapp.data.model.DailyActivity
 import com.english.minlishapp.data.model.RetentionPoint
-import com.english.minlishapp.data.repository.ProgressRepository
 import com.english.minlishapp.ui.theme.MinLishAppTheme
+import java.text.SimpleDateFormat
+import java.util.*
 
 @Composable
 fun ProgressDashboardScreen(
     viewModel: ProgressViewModel,
+    authToken: String,
     onBackToMain: () -> Unit
 ) {
     val progressState by viewModel.progressState.collectAsState()
+    var weeksAgo by remember { mutableStateOf(0) }
 
-    LaunchedEffect(Unit) {
-        viewModel.loadProgressData()
+    LaunchedEffect(authToken, weeksAgo) {
+        viewModel.loadProgressData(authToken, weeksAgo)
     }
 
     Scaffold(
@@ -90,7 +96,13 @@ fun ProgressDashboardScreen(
                             text = "Hoạt động hàng ngày (Số từ đã ôn)",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                         )
-                        BarChartComponent(state.dailyActivity)
+
+                        BarChartComponent(
+                            currentWeekData = state.dailyActivity,
+                            previousWeekData = state.previousWeekActivity,
+                            weeksAgo = weeksAgo,
+                            onWeeksAgoChange = { weeksAgo = it }
+                        )
 
                         Text(
                             text = "Tỷ lệ giữ chân từ vựng",
@@ -144,35 +156,58 @@ private fun MiniStatCard(title: String, value: String, modifier: Modifier = Modi
 }
 
 @Composable
-private fun BarChartComponent(currentWeekData: List<DailyActivity>) {
-    val repository = remember { ProgressRepository() }
-    var selectedTab by remember { mutableStateOf(0) }
-
-    val activeData = if (selectedTab == 0) {
-        currentWeekData
-    } else {
-        repository.getMockPreviousWeeklyActivity()
-    }
-
+private fun BarChartComponent(
+    currentWeekData: List<DailyActivity>,
+    previousWeekData: List<DailyActivity>,
+    weeksAgo: Int,
+    onWeeksAgoChange: (Int) -> Unit
+) {
+    val activeData = if (weeksAgo == 0) currentWeekData else previousWeekData
     val barColor = MaterialTheme.colorScheme.primary
     val textColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
 
+    val dateLabel = remember(weeksAgo) {
+        val calendar = Calendar.getInstance()
+        calendar.firstDayOfWeek = Calendar.MONDAY
+
+        calendar.add(Calendar.WEEK_OF_YEAR, -weeksAgo)
+        calendar.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+        val startOfWeek = calendar.time
+
+        calendar.add(Calendar.DAY_OF_WEEK, 6)
+        val endOfWeek = calendar.time
+
+        val sdf = SimpleDateFormat("dd/MM", Locale.getDefault())
+        if (weeksAgo == 0) {
+            "Tuần này (${sdf.format(startOfWeek)} - ${sdf.format(endOfWeek)})"
+        } else {
+            "${weeksAgo} tuần trước (${sdf.format(startOfWeek)} - ${sdf.format(endOfWeek)})"
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TabRow(
-            selectedTabIndex = selectedTab,
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            containerColor = Color.Transparent
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = { Text("Tuần này", fontSize = 13.sp) }
+            IconButton(onClick = { onWeeksAgoChange(weeksAgo + 1) }) {
+                Icon(imageVector = Icons.Default.KeyboardArrowLeft, contentDescription = null)
+            }
+
+            Text(
+                text = dateLabel,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 14.sp
             )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = { Text("Tuần trước", fontSize = 13.sp) }
-            )
+
+            IconButton(
+                onClick = { if (weeksAgo > 0) onWeeksAgoChange(weeksAgo - 1) },
+                enabled = weeksAgo > 0
+            ) {
+                Icon(imageVector = Icons.Default.KeyboardArrowRight, contentDescription = null)
+            }
         }
 
         Card(
@@ -187,7 +222,7 @@ private fun BarChartComponent(currentWeekData: List<DailyActivity>) {
                         .fillMaxSize()
                         .padding(top = 20.dp, bottom = 20.dp)
                 ) {
-                    val maxWords = activeData.maxOf { it.wordsCount }.toFloat().coerceAtLeast(1f)
+                    val maxWords = activeData.maxOfOrNull { it.wordsCount }?.toFloat()?.coerceAtLeast(1f) ?: 1f
                     val spacing = 20.dp.toPx()
                     val barWidth = (size.width - (spacing * (activeData.size - 1))) / activeData.size
 
@@ -260,16 +295,7 @@ private fun LineChartComponent(data: List<RetentionPoint>) {
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 fun ProgressDashboardPreview() {
-    val mockRepo = remember { ProgressRepository() }
-    val mockViewModel = remember {
-        ProgressViewModel(mockRepo).apply {
-            loadProgressData()
-        }
-    }
     MinLishAppTheme {
-        ProgressDashboardScreen(
-            viewModel = mockViewModel,
-            onBackToMain = {}
-        )
+        Box(modifier = Modifier.fillMaxSize())
     }
 }

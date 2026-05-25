@@ -24,7 +24,7 @@ interface AuthApiService {
 }
 
 object RetrofitClient {
-    private const val BASE_URL = "http://192.168.88.155:3000/"
+    private const val BASE_URL = "http://192.168.247.239:3000/"
 
     private val retrofit: Retrofit by lazy {
         Retrofit.Builder()
@@ -43,5 +43,9 @@ object RetrofitClient {
 
     val wordApiService: WordApiService by lazy {
         retrofit.create(WordApiService::class.java)
+    }
+
+    val progressApiService: ProgressApiService by lazy {
+        retrofit.create(ProgressApiService::class.java)
     }
 }

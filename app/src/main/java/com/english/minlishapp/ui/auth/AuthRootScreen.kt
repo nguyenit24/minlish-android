@@ -319,11 +319,22 @@ fun AuthRootScreen(
                 }
 
                 composable(AuthRoute.PROGRESS) {
-                    val progressRepo = remember { com.english.minlishapp.data.repository.ProgressRepository() }
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val masterKey = androidx.security.crypto.MasterKey.Builder(context)
+                        .setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM).build()
+                    val sharedPrefs = androidx.security.crypto.EncryptedSharedPreferences.create(
+                        context, "secure_minlish_prefs", masterKey,
+                        androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                        androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                    )
+                    val currentToken = remember { sharedPrefs.getString("auth_jwt_token", "").orEmpty() }
+
+                    val progressRepo = remember { com.english.minlishapp.data.repository.ProgressRepository(com.english.minlishapp.data.network.RetrofitClient.progressApiService) }
                     val progressViewModel = remember { com.english.minlishapp.ui.progress.ProgressViewModel(progressRepo) }
 
                     com.english.minlishapp.ui.progress.ProgressDashboardScreen(
                         viewModel = progressViewModel,
+                        authToken = currentToken,
                         onBackToMain = { navController.navigate(AuthRoute.MAIN) { launchSingleTop = true } }
                     )
                 }
@@ -351,7 +362,7 @@ fun AuthRootScreen(
                 composable(AuthRoute.FLASHCARD) { backStackEntry ->
                     val uiState by wordViewModel.wordUiState.collectAsState()
                     val deckId = backStackEntry.arguments?.getString("deckId").orEmpty()
-                    
+
                     val wordsToLearn = if (deckId == "today") {
                         val plan = uiState.todayPlan
                         (plan?.newWords.orEmpty() + plan?.reviewWords.orEmpty())
@@ -359,7 +370,7 @@ fun AuthRootScreen(
                         uiState.words
                     }
                     val deckName = if (deckId == "today") "Bài học hôm nay" else (uiState.currentDeck?.name ?: "Flashcard")
-                    
+
                     com.english.minlishapp.ui.flashcard.FlashcardScreen(
                         words = wordsToLearn,
                         deckName = deckName,
