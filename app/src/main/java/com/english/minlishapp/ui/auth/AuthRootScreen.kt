@@ -41,9 +41,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.english.minlishapp.ui.main.MainScreen
-import com.english.minlishapp.ui.deck.DeckListScreen
+import com.english.minlishapp.ui.deck.DeckScreen
 import com.english.minlishapp.ui.deck.DeckViewModel
-import com.english.minlishapp.ui.word.WordListScreen
 import com.english.minlishapp.ui.word.WordViewModel
 import kotlinx.coroutines.delay
 
@@ -340,22 +339,13 @@ fun AuthRootScreen(
                 }
 
                 composable(AuthRoute.VOCABULARY_DECKS) {
-                    DeckListScreen(
-                        viewModel = deckViewModel,
-                        onDeckClick = { deckId ->
-                            navController.navigate("vocabulary_words/$deckId") { launchSingleTop = true }
-                        },
-                        onBack = { navController.popBackStack() }
-                    )
-                }
-
-                composable(AuthRoute.VOCABULARY_WORDS) { backStackEntry ->
-                    val deckId = backStackEntry.arguments?.getString("deckId").orEmpty()
-                    WordListScreen(
-                        deckId = deckId,
-                        viewModel = wordViewModel,
-                        onBack = { navController.popBackStack() },
-                        onStartFlashcard = { navController.navigate("flashcard/$deckId") { launchSingleTop = true } }
+                    DeckScreen(
+                        deckViewModel = deckViewModel,
+                        wordViewModel = wordViewModel,
+                        onBackToMain = { navController.popBackStack() },
+                        onStartFlashcard = { deckId ->
+                            navController.navigate("flashcard/$deckId") { launchSingleTop = true }
+                        }
                     )
                 }
 
