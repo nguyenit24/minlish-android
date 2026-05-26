@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
@@ -18,6 +19,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +38,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.work.WorkManager
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -65,6 +69,7 @@ private data class AuthBannerState(
 )
 
 private val LevelOptions = listOf("A1", "A2", "B1", "B2", "C1", "C2")
+private const val LEGACY_DAILY_WORK_NAME = "minlish_daily_reminder_work"
 
 @Composable
 fun AuthRootScreen(
@@ -73,6 +78,7 @@ fun AuthRootScreen(
     wordViewModel: WordViewModel,
     onGoogleSignInClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val navController = rememberNavController()
     val authState by viewModel.authState.collectAsState()
     val successContainer = MaterialTheme.colorScheme.primaryContainer
@@ -85,9 +91,12 @@ fun AuthRootScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
+    var accountEmail by remember { mutableStateOf("") }
     var profileName by remember { mutableStateOf("") }
     var learningGoal by remember { mutableStateOf("") }
     var level by remember { mutableStateOf("A1") }
+    var emailReminderEnabled by remember { mutableStateOf(false) }
+    var persistedEmailReminderEnabled by remember { mutableStateOf(false) }
     var goMainAfterProfileSave by remember { mutableStateOf(false) }
     var bannerCounter by remember { mutableStateOf(0) }
     var bannerState by remember { mutableStateOf<AuthBannerState?>(null) }
@@ -111,9 +120,12 @@ fun AuthRootScreen(
                     contentColor = successContent
                 )
                 val profile = state.userData.profile
+                accountEmail = state.userData.email.orEmpty()
                 profileName = profile?.name.orEmpty()
                 learningGoal = profile?.learningGoal.orEmpty()
                 level = profile?.level?.ifBlank { "A1" } ?: "A1"
+                emailReminderEnabled = profile?.emailReminderEnabled == true
+                persistedEmailReminderEnabled = emailReminderEnabled
                 password = ""
                 name = ""
 
@@ -153,7 +165,7 @@ fun AuthRootScreen(
 
     LaunchedEffect(bannerState?.id) {
         val currentId = bannerState?.id ?: return@LaunchedEffect
-        delay(2000)
+        delay(5000)
         if (bannerState?.id == currentId) {
             bannerState = null
         }
@@ -262,11 +274,40 @@ fun AuthRootScreen(
                                 onLevelSelected = { level = it }
                             )
                             Spacer(modifier = Modifier.height(18.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Bật email nhắc học",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(
+                                    checked = emailReminderEnabled,
+                                    onCheckedChange = {
+                                        emailReminderEnabled = it
+                                        if (it) {
+                                            val targetEmail = accountEmail.ifBlank { email }.ifBlank { "của bạn" }
+                                            showBanner(
+                                                message = "Đã bật email nhắc học. Hệ thống sẽ nhắc qua mail $targetEmail.",
+                                                containerColor = infoContainer,
+                                                contentColor = infoContent
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(18.dp))
 
                             Button(
                                 onClick = {
                                     goMainAfterProfileSave = true
-                                    viewModel.updateProfile(profileName.trim(), learningGoal.trim(), level.trim())
+                                    viewModel.updateProfile(
+                                        profileName.trim(),
+                                        learningGoal.trim(),
+                                        level.trim(),
+                                        emailReminderEnabled
+                                    )
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = authState !is AuthState.Loading
@@ -276,11 +317,19 @@ fun AuthRootScreen(
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            TextButton(onClick = { navController.navigate(AuthRoute.MAIN) { launchSingleTop = true } }) {
+                            TextButton(onClick = {
+                                emailReminderEnabled = persistedEmailReminderEnabled
+                                navController.navigate(AuthRoute.MAIN) { launchSingleTop = true }
+                            }) {
                                 Text("Bỏ qua và vào màn hình chính")
                             }
 
-                            TextButton(onClick = { navController.navigate(AuthRoute.LOGIN) { launchSingleTop = true } }) {
+                            TextButton(onClick = {
+                                viewModel.logout()
+                                WorkManager.getInstance(context).cancelUniqueWork(LEGACY_DAILY_WORK_NAME)
+                                emailReminderEnabled = persistedEmailReminderEnabled
+                                navController.navigate(AuthRoute.LOGIN) { launchSingleTop = true }
+                            }) {
                                 Text("Đăng xuất tài khoản")
                             }
                         },
@@ -301,12 +350,16 @@ fun AuthRootScreen(
                         onOpenVocabulary = { navController.navigate(AuthRoute.VOCABULARY_DECKS) { launchSingleTop = true } },
                         onStartTodayLesson = { navController.navigate("flashcard/today") { launchSingleTop = true } },
                         onLogout = {
+                            viewModel.logout()
+                            WorkManager.getInstance(context).cancelUniqueWork(LEGACY_DAILY_WORK_NAME)
                             email = ""
                             password = ""
                             name = ""
                             profileName = ""
                             learningGoal = ""
                             level = ""
+                            emailReminderEnabled = false
+                            persistedEmailReminderEnabled = false
                             navController.navigate(AuthRoute.LOGIN) {
                                 launchSingleTop = true
                                 popUpTo(navController.graph.findStartDestination().id) {

@@ -6,7 +6,8 @@ import com.google.gson.annotations.SerializedName
 data class UserProfile(
     @SerializedName("name") val name: String? = null,
     @SerializedName("learningGoal") val learningGoal: String? = null,
-    @SerializedName("level") val level: String? = null
+    @SerializedName("level") val level: String? = null,
+    @SerializedName("emailReminderEnabled") val emailReminderEnabled: Boolean? = false
 )
 
 data class LoginRequest(val email: String, val password: String)
@@ -29,4 +30,8 @@ data class AuthResponse(
     val token: String,
     val role: String,
     val user: UserData
+)
+
+data class FcmTokenRequest(
+    val token: String
 )
