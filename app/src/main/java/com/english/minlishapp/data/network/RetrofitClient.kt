@@ -21,10 +21,22 @@ interface AuthApiService {
 
     @PUT("api/auth/profile")
     suspend fun updateProfile(@Header("Authorization") token: String, @Body profile: UserProfile): Response<Map<String, Any>>
+
+    @POST("api/notifications/push/token")
+    suspend fun registerPushToken(
+        @Header("Authorization") token: String,
+        @Body request: FcmTokenRequest
+    ): Response<Map<String, Any>>
+
+    @HTTP(method = "DELETE", path = "api/notifications/push/token", hasBody = true)
+    suspend fun unregisterPushToken(
+        @Header("Authorization") token: String,
+        @Body request: FcmTokenRequest
+    ): Response<Map<String, Any>>
 }
 
 object RetrofitClient {
-    private const val BASE_URL = "http://192.168.1.35:3000/"
+    private const val BASE_URL = "http://10.0.2.2:3000/"
 
     private val retrofit: Retrofit by lazy {
         Retrofit.Builder()

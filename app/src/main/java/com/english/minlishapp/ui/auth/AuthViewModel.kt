@@ -7,26 +7,32 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import androidx.work.WorkManager
 import com.english.minlishapp.data.model.*
 import com.english.minlishapp.data.repository.AuthRepository
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 private const val TAG = "MinLishAuthViewModel"
+private const val LEGACY_DAILY_WORK_NAME = "minlish_daily_reminder_work"
 
-class AuthViewModel(private val repository: AuthRepository, context: Context) : ViewModel() {
+class AuthViewModel(
+    private val repository: AuthRepository,
+    private val appContext: Context
+) : ViewModel() {
 
     private val _authState = MutableStateFlow<AuthState>(AuthState.Idle)
     val authState: StateFlow<AuthState> = _authState
 
-    private val masterKey = MasterKey.Builder(context)
+    private val masterKey = MasterKey.Builder(appContext)
         .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
         .build()
 
     private val sharedPrefs = EncryptedSharedPreferences.create(
-        context,
+        appContext,
         "secure_minlish_prefs",
         masterKey,
         EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
@@ -91,6 +97,9 @@ class AuthViewModel(private val repository: AuthRepository, context: Context) : 
                     val body = res.body()!!
                     Log.d(TAG, "Login thành công")
                     sharedPrefs.edit { putString("auth_jwt_token", body.token) }
+                    // Stop legacy local reminders; notifications are now driven by Firebase push from BE.
+                    WorkManager.getInstance(appContext).cancelUniqueWork(LEGACY_DAILY_WORK_NAME)
+                    registerDevicePushToken(body.token)
                     _authState.value = AuthState.Success(body.user, "Đăng nhập thành công!")
                 } else {
                     val errorMsg = res.errorBody()?.string() ?: "Email hoặc mật khẩu chưa đúng"
@@ -119,6 +128,9 @@ class AuthViewModel(private val repository: AuthRepository, context: Context) : 
                     val body = res.body()!!
                     Log.d(TAG, "Google login thành công, token=${body.token.take(20)}...")
                     sharedPrefs.edit { putString("auth_jwt_token", body.token) }
+                    // Stop legacy local reminders; notifications are now driven by Firebase push from BE.
+                    WorkManager.getInstance(appContext).cancelUniqueWork(LEGACY_DAILY_WORK_NAME)
+                    registerDevicePushToken(body.token)
                     _authState.value = AuthState.Success(body.user, "Đăng nhập bằng Google thành công!")
                 } else {
                     val errorMsg = res.errorBody()?.string() ?: "Xác thực Google với máy chủ thất bại"
@@ -134,7 +146,7 @@ class AuthViewModel(private val repository: AuthRepository, context: Context) : 
         }
     }
 
-    fun updateProfile(name: String, learningGoal: String, level: String) {
+    fun updateProfile(name: String, learningGoal: String, level: String, emailReminderEnabled: Boolean) {
         viewModelScope.launch {
             val token = sharedPrefs.getString("auth_jwt_token", null)
             if (token.isNullOrEmpty()) {
@@ -143,7 +155,7 @@ class AuthViewModel(private val repository: AuthRepository, context: Context) : 
             }
             _authState.value = AuthState.Loading
             try {
-                val profile = UserProfile(name, learningGoal, level)
+                val profile = UserProfile(name, learningGoal, level, emailReminderEnabled)
                 val updateRes = repository.updateProfile(token, profile)
                 if (updateRes.isSuccessful) {
                     val getProfileRes = repository.getProfile(token)
@@ -166,5 +178,44 @@ class AuthViewModel(private val repository: AuthRepository, context: Context) : 
                 _authState.value = AuthState.Error(extractErrorMessage("Lỗi hệ thống", e))
             }
         }
+    }
+
+    private fun registerDevicePushToken(authToken: String) {
+        FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { fcmToken ->
+                if (fcmToken.isNullOrBlank()) return@addOnSuccessListener
+                viewModelScope.launch {
+                    try {
+                        repository.registerPushToken(authToken, fcmToken)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Lưu FCM token thất bại", e)
+                    }
+                }
+            }
+            .addOnFailureListener { e ->
+                Log.e(TAG, "Không lấy được FCM token", e)
+            }
+    }
+
+    fun logout() {
+        val authToken = sharedPrefs.getString("auth_jwt_token", null)
+        if (!authToken.isNullOrBlank()) {
+            FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { fcmToken ->
+                    if (fcmToken.isNullOrBlank()) return@addOnSuccessListener
+                    viewModelScope.launch {
+                        try {
+                            repository.unregisterPushToken(authToken, fcmToken)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Gỡ FCM token khi logout thất bại", e)
+                        }
+                    }
+                }
+                .addOnFailureListener { e ->
+                    Log.e(TAG, "Không lấy được FCM token khi logout", e)
+                }
+        }
+
+        sharedPrefs.edit { remove("auth_jwt_token") }
     }
 }

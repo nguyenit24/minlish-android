@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -64,12 +65,16 @@ dependencies {
     // --- KOTLIN COROUTINES (XỬ LÝ BẤT ĐỒNG BỘ CHẠY NGẦM) ---
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
 
+    // --- WORKMANAGER (LÊN LỊCH TÁC VỤ NỀN/THÔNG BÁO) ---
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+
     // --- GOOGLE CREDENTIAL MANAGER (ĐĂNG NHẬP GOOGLE) ---
     implementation("androidx.credentials:credentials:1.2.2")
     implementation("androidx.credentials:credentials-play-services-auth:1.2.2")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     implementation("androidx.compose.material:material-icons-extended")
+    implementation(libs.firebase.messaging.ktx)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
