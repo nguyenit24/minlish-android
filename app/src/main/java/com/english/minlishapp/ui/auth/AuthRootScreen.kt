@@ -1,5 +1,6 @@
 package com.english.minlishapp.ui.auth
 
+import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -13,7 +14,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
@@ -49,6 +52,7 @@ import com.english.minlishapp.ui.deck.DeckScreen
 import com.english.minlishapp.ui.deck.DeckViewModel
 import com.english.minlishapp.ui.word.WordViewModel
 import kotlinx.coroutines.delay
+import java.util.Calendar
 
 private object AuthRoute {
     const val LOGIN = "login"
@@ -97,9 +101,15 @@ fun AuthRootScreen(
     var level by remember { mutableStateOf("A1") }
     var emailReminderEnabled by remember { mutableStateOf(false) }
     var persistedEmailReminderEnabled by remember { mutableStateOf(false) }
+    var pushReminderEnabled by remember { mutableStateOf(true) }
+    var persistedPushReminderEnabled by remember { mutableStateOf(true) }
+    var reminderTime by remember { mutableStateOf("08:00") }
+    var persistedReminderTime by remember { mutableStateOf("08:00") }
     var goMainAfterProfileSave by remember { mutableStateOf(false) }
     var bannerCounter by remember { mutableStateOf(0) }
     var bannerState by remember { mutableStateOf<AuthBannerState?>(null) }
+    var showUnsavedConfirm by remember { mutableStateOf(false) }
+    var pendingProfileAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     fun showBanner(message: String, containerColor: Color, contentColor: Color) {
         bannerCounter += 1
@@ -126,6 +136,10 @@ fun AuthRootScreen(
                 level = profile?.level?.ifBlank { "A1" } ?: "A1"
                 emailReminderEnabled = profile?.emailReminderEnabled == true
                 persistedEmailReminderEnabled = emailReminderEnabled
+                pushReminderEnabled = profile?.pushReminderEnabled != false
+                persistedPushReminderEnabled = pushReminderEnabled
+                reminderTime = profile?.reminderTime?.ifBlank { "08:00" } ?: "08:00"
+                persistedReminderTime = reminderTime
                 password = ""
                 name = ""
 
@@ -137,6 +151,25 @@ fun AuthRootScreen(
                 } else {
                     navController.navigate(AuthRoute.PROFILE) {
                         launchSingleTop = true
+                    }
+                }
+            }
+            is AuthState.Restored -> {
+                val profile = state.userData.profile
+                accountEmail = state.userData.email.orEmpty()
+                profileName = profile?.name.orEmpty()
+                learningGoal = profile?.learningGoal.orEmpty()
+                level = profile?.level?.ifBlank { "A1" } ?: "A1"
+                emailReminderEnabled = profile?.emailReminderEnabled == true
+                persistedEmailReminderEnabled = emailReminderEnabled
+                pushReminderEnabled = profile?.pushReminderEnabled != false
+                persistedPushReminderEnabled = pushReminderEnabled
+                reminderTime = profile?.reminderTime?.ifBlank { "08:00" } ?: "08:00"
+                persistedReminderTime = reminderTime
+                navController.navigate(AuthRoute.MAIN) {
+                    launchSingleTop = true
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        inclusive = true
                     }
                 }
             }
@@ -163,12 +196,22 @@ fun AuthRootScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        viewModel.restoreSessionIfPossible()
+    }
+
     LaunchedEffect(bannerState?.id) {
         val currentId = bannerState?.id ?: return@LaunchedEffect
         delay(5000)
         if (bannerState?.id == currentId) {
             bannerState = null
         }
+    }
+
+    fun profileHasUnsavedChanges(): Boolean {
+        return emailReminderEnabled != persistedEmailReminderEnabled ||
+            pushReminderEnabled != persistedPushReminderEnabled ||
+            reminderTime != persistedReminderTime
     }
 
     Scaffold { innerPadding ->
@@ -297,6 +340,59 @@ fun AuthRootScreen(
                                     }
                                 )
                             }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Bật push nhắc học",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(
+                                    checked = pushReminderEnabled,
+                                    onCheckedChange = {
+                                        pushReminderEnabled = it
+                                        if (it) {
+                                            showBanner(
+                                                message = "Đã bật push nhắc học. Hệ thống sẽ gửi thông báo vào giờ bạn đặt.",
+                                                containerColor = infoContainer,
+                                                contentColor = infoContent
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            AuthInputField(
+                                value = reminderTime,
+                                onValueChange = { reminderTime = it },
+                                label = "Giờ nhắc hằng ngày (HH:mm, VD 07:02)"
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    val now = Calendar.getInstance()
+                                    val parts = reminderTime.split(":")
+                                    val defaultHour = parts.getOrNull(0)?.toIntOrNull()
+                                        ?.coerceIn(0, 23) ?: now.get(Calendar.HOUR_OF_DAY)
+                                    val defaultMinute = parts.getOrNull(1)?.toIntOrNull()
+                                        ?.coerceIn(0, 59) ?: now.get(Calendar.MINUTE)
+
+                                    TimePickerDialog(
+                                        context,
+                                        { _, hourOfDay, minute ->
+                                            reminderTime = String.format("%02d:%02d", hourOfDay, minute)
+                                        },
+                                        defaultHour,
+                                        defaultMinute,
+                                        true
+                                    ).show()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Chọn giờ bằng đồng hồ")
+                            }
                             Spacer(modifier = Modifier.height(18.dp))
 
                             Button(
@@ -306,7 +402,9 @@ fun AuthRootScreen(
                                         profileName.trim(),
                                         learningGoal.trim(),
                                         level.trim(),
-                                        emailReminderEnabled
+                                        emailReminderEnabled,
+                                        pushReminderEnabled,
+                                        reminderTime.trim()
                                     )
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -318,17 +416,37 @@ fun AuthRootScreen(
                             Spacer(modifier = Modifier.height(10.dp))
 
                             TextButton(onClick = {
-                                emailReminderEnabled = persistedEmailReminderEnabled
-                                navController.navigate(AuthRoute.MAIN) { launchSingleTop = true }
+                                val action = {
+                                    emailReminderEnabled = persistedEmailReminderEnabled
+                                    pushReminderEnabled = persistedPushReminderEnabled
+                                    reminderTime = persistedReminderTime
+                                    navController.navigate(AuthRoute.MAIN) { launchSingleTop = true }
+                                }
+                                if (profileHasUnsavedChanges()) {
+                                    pendingProfileAction = action
+                                    showUnsavedConfirm = true
+                                } else {
+                                    action()
+                                }
                             }) {
                                 Text("Bỏ qua và vào màn hình chính")
                             }
 
                             TextButton(onClick = {
-                                viewModel.logout()
-                                WorkManager.getInstance(context).cancelUniqueWork(LEGACY_DAILY_WORK_NAME)
-                                emailReminderEnabled = persistedEmailReminderEnabled
-                                navController.navigate(AuthRoute.LOGIN) { launchSingleTop = true }
+                                val action = {
+                                    viewModel.logout()
+                                    WorkManager.getInstance(context).cancelUniqueWork(LEGACY_DAILY_WORK_NAME)
+                                    emailReminderEnabled = persistedEmailReminderEnabled
+                                    pushReminderEnabled = persistedPushReminderEnabled
+                                    reminderTime = persistedReminderTime
+                                    navController.navigate(AuthRoute.LOGIN) { launchSingleTop = true }
+                                }
+                                if (profileHasUnsavedChanges()) {
+                                    pendingProfileAction = action
+                                    showUnsavedConfirm = true
+                                } else {
+                                    action()
+                                }
                             }) {
                                 Text("Đăng xuất tài khoản")
                             }
@@ -360,6 +478,10 @@ fun AuthRootScreen(
                             level = ""
                             emailReminderEnabled = false
                             persistedEmailReminderEnabled = false
+                            pushReminderEnabled = true
+                            persistedPushReminderEnabled = true
+                            reminderTime = "08:00"
+                            persistedReminderTime = "08:00"
                             navController.navigate(AuthRoute.LOGIN) {
                                 launchSingleTop = true
                                 popUpTo(navController.graph.findStartDestination().id) {
@@ -439,6 +561,50 @@ fun AuthRootScreen(
                         .align(Alignment.TopEnd)
                         .padding(top = 24.dp, end = 18.dp)
                         .widthIn(max = 280.dp)
+                )
+            }
+
+            if (showUnsavedConfirm) {
+                AlertDialog(
+                    onDismissRequest = {
+                        showUnsavedConfirm = false
+                        pendingProfileAction = null
+                    },
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tonalElevation = 10.dp,
+                    shape = MaterialTheme.shapes.large,
+                    title = { Text("Chưa lưu thay đổi") },
+                    text = { Text("Bạn còn các thao tác chưa được lưu. Bạn có chắc chắn muốn tiếp tục không?") },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                val action = pendingProfileAction
+                                showUnsavedConfirm = false
+                                pendingProfileAction = null
+                                action?.invoke()
+                            },
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Text("Tiếp tục")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                showUnsavedConfirm = false
+                                pendingProfileAction = null
+                            },
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.primary
+                            )
+                        ) {
+                            Text("Ở lại")
+                        }
+                    }
                 )
             }
         }

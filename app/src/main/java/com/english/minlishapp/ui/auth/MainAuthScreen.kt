@@ -210,7 +210,14 @@ fun MainAuthScreen(
                             Button(
                                 onClick = {
                                     goToMainAfterProfileSave = true
-                                    viewModel.updateProfile(profileName.trim(), learningGoal.trim(), level.trim(), true)
+                                    viewModel.updateProfile(
+                                        profileName.trim(),
+                                        learningGoal.trim(),
+                                        level.trim(),
+                                        true,
+                                        true,
+                                        "08:00"
+                                    )
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = authState !is AuthState.Loading
