@@ -7,7 +7,9 @@ data class UserProfile(
     @SerializedName("name") val name: String? = null,
     @SerializedName("learningGoal") val learningGoal: String? = null,
     @SerializedName("level") val level: String? = null,
-    @SerializedName("emailReminderEnabled") val emailReminderEnabled: Boolean? = false
+    @SerializedName("emailReminderEnabled") val emailReminderEnabled: Boolean? = false,
+    @SerializedName("pushReminderEnabled") val pushReminderEnabled: Boolean? = true,
+    @SerializedName("reminderTime") val reminderTime: String? = "08:00"
 )
 
 data class LoginRequest(val email: String, val password: String)

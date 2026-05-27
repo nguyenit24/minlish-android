@@ -62,6 +62,25 @@ class AuthViewModel(
         _authState.value = AuthState.Error(message)
     }
 
+    fun restoreSessionIfPossible() {
+        viewModelScope.launch {
+            val token = sharedPrefs.getString("auth_jwt_token", null)
+            if (token.isNullOrBlank()) return@launch
+
+            try {
+                val res = repository.getProfile(token)
+                if (res.isSuccessful && res.body() != null) {
+                    registerDevicePushToken(token)
+                    _authState.value = AuthState.Restored(res.body()!!)
+                } else if (res.code() == 401 || res.code() == 403) {
+                    sharedPrefs.edit { remove("auth_jwt_token") }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Không thể khôi phục phiên đăng nhập", e)
+            }
+        }
+    }
+
 
     fun register(email: String, password: String, name: String) {
         viewModelScope.launch {
@@ -146,7 +165,14 @@ class AuthViewModel(
         }
     }
 
-    fun updateProfile(name: String, learningGoal: String, level: String, emailReminderEnabled: Boolean) {
+    fun updateProfile(
+        name: String,
+        learningGoal: String,
+        level: String,
+        emailReminderEnabled: Boolean,
+        pushReminderEnabled: Boolean,
+        reminderTime: String
+    ) {
         viewModelScope.launch {
             val token = sharedPrefs.getString("auth_jwt_token", null)
             if (token.isNullOrEmpty()) {
@@ -155,7 +181,14 @@ class AuthViewModel(
             }
             _authState.value = AuthState.Loading
             try {
-                val profile = UserProfile(name, learningGoal, level, emailReminderEnabled)
+                val profile = UserProfile(
+                    name = name,
+                    learningGoal = learningGoal,
+                    level = level,
+                    emailReminderEnabled = emailReminderEnabled,
+                    pushReminderEnabled = pushReminderEnabled,
+                    reminderTime = reminderTime
+                )
                 val updateRes = repository.updateProfile(token, profile)
                 if (updateRes.isSuccessful) {
                     val getProfileRes = repository.getProfile(token)
