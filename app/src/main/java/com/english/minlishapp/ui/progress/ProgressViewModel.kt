@@ -26,9 +26,7 @@ class ProgressViewModel(private val repository: ProgressRepository) : ViewModel(
                     val body = res.body()!!
                     _progressState.value = ProgressState.Success(
                         stats = body.stats,
-                        dailyActivity = body.currentWeekActivity,
-                        previousWeekActivity = body.previousWeekActivity,
-                        retentionRate = body.retentionRate
+                        dailyActivity = body.currentWeekActivity
                     )
                 } else {
                     _progressState.value = ProgressState.Error("Không thể lấy dữ liệu từ máy chủ")
