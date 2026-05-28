@@ -22,15 +22,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.english.minlishapp.data.model.DashboardStats
 import com.english.minlishapp.data.model.DailyActivity
-import com.english.minlishapp.data.model.RetentionPoint
 import com.english.minlishapp.ui.theme.MinLishAppTheme
 import java.text.SimpleDateFormat
 import java.util.*
@@ -98,17 +99,16 @@ fun ProgressDashboardScreen(
                         )
 
                         BarChartComponent(
-                            currentWeekData = state.dailyActivity,
-                            previousWeekData = state.previousWeekActivity,
+                            weekData = state.dailyActivity,
                             weeksAgo = weeksAgo,
                             onWeeksAgoChange = { weeksAgo = it }
                         )
 
                         Text(
-                            text = "Tỷ lệ giữ chân từ vựng",
+                            text = "Mức độ bao phủ bộ từ",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                         )
-                        LineChartComponent(state.retentionRate)
+                        CoverageChartComponent(state.stats)
 
                         Spacer(modifier = Modifier.height(8.dp))
 
@@ -157,12 +157,11 @@ private fun MiniStatCard(title: String, value: String, modifier: Modifier = Modi
 
 @Composable
 private fun BarChartComponent(
-    currentWeekData: List<DailyActivity>,
-    previousWeekData: List<DailyActivity>,
+    weekData: List<DailyActivity>,
     weeksAgo: Int,
     onWeeksAgoChange: (Int) -> Unit
 ) {
-    val activeData = if (weeksAgo == 0) currentWeekData else previousWeekData
+    val activeData = weekData
     val barColor = MaterialTheme.colorScheme.primary
     val textColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
 
@@ -264,30 +263,76 @@ private fun BarChartComponent(
 }
 
 @Composable
-private fun LineChartComponent(data: List<RetentionPoint>) {
-    val lineColor = MaterialTheme.colorScheme.secondary
+private fun CoverageChartComponent(stats: DashboardStats) {
+    val learnedColor = MaterialTheme.colorScheme.primary
+    val remainingColor = MaterialTheme.colorScheme.surfaceVariant
+    val totalWords = stats.totalWords.coerceAtLeast(0)
+    val learnedWords = stats.wordsLearned.coerceIn(0, totalWords.coerceAtLeast(stats.wordsLearned))
+    val remainingWords = (totalWords - learnedWords).coerceAtLeast(0)
+    val learnedRatio = if (totalWords > 0) learnedWords / totalWords.toFloat() else 0f
+
     Card(
-        modifier = Modifier.fillMaxWidth().height(160.dp),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            Canvas(modifier = Modifier.fillMaxSize().padding(bottom = 20.dp, start = 10.dp, end = 10.dp)) {
-                val spacing = size.width / (data.size - 1)
-                var previousOffset: Offset? = null
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Canvas(modifier = Modifier.size(140.dp)) {
+                    val strokeWidth = 18.dp.toPx()
+                    val remainingSweep = 360f
+                    val learnedSweep = learnedRatio * remainingSweep
 
-                data.forEachIndexed { index, item ->
-                    val x = index * spacing
-                    val y = size.height - (item.ratePercentage / 100f * size.height)
-                    val currentOffset = Offset(x, y)
+                    drawArc(
+                        color = remainingColor,
+                        startAngle = -90f,
+                        sweepAngle = remainingSweep,
+                        useCenter = false,
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                    )
 
-                    drawCircle(color = lineColor, radius = 4.dp.toPx(), center = currentOffset)
-                    previousOffset?.let { drawLine(color = lineColor, start = it, end = currentOffset, strokeWidth = 2.dp.toPx()) }
-                    previousOffset = currentOffset
+                    if (learnedSweep > 0f) {
+                        drawArc(
+                            color = learnedColor,
+                            startAngle = -90f,
+                            sweepAngle = learnedSweep,
+                            useCenter = false,
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                        )
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = if (totalWords > 0) "${stats.wordsLearned}/${stats.totalWords}" else "0/0",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = if (totalWords > 0) "Đã học ${((learnedRatio * 100).toInt())}%" else "Chưa có từ nào",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter), horizontalArrangement = Arrangement.SpaceBetween) {
-                data.forEach { Text(it.label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                CoverageLegend(color = learnedColor, label = "Đã học", value = learnedWords)
+                CoverageLegend(color = remainingColor, label = "Chưa học", value = remainingWords)
             }
+        }
+    }
+}
+
+@Composable
+private fun CoverageLegend(color: Color, label: String, value: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .background(color, shape = MaterialTheme.shapes.small)
+        )
+        Column {
+            Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value.toString(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

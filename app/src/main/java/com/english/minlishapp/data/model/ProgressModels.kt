@@ -2,6 +2,7 @@ package com.english.minlishapp.data.model
 
 data class DashboardStats(
     val wordsLearned: Int,
+    val totalWords: Int,
     val currentStreak: Int,
     val accuracyPercentage: Int,
     val estimatedLevel: String // Beginner / Intermediate / Advanced
@@ -12,7 +13,3 @@ data class DailyActivity(
     val wordsCount: Int
 )
 
-data class RetentionPoint(
-    val label: String,
-    val ratePercentage: Float
-)
