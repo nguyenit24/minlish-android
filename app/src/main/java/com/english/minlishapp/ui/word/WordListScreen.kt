@@ -1,5 +1,6 @@
 package com.english.minlishapp.ui.word
 
+import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.english.minlishapp.data.model.Word
 import com.english.minlishapp.ui.word.composable.WordItemCard
 import com.english.minlishapp.ui.word.composable.WordUpsertDialog
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,6 +37,38 @@ fun WordListScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showUpsertDialog by remember { mutableStateOf(false) }
     var selectedWordForEdit by remember { mutableStateOf<Word?>(null) }
+
+    // TextToSpeech setup
+    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
+    DisposableEffect(context) {
+        var isDisposed = false
+        var ttsRef: TextToSpeech? = null
+        try {
+            ttsRef = TextToSpeech(context) { status ->
+                if (!isDisposed && status == TextToSpeech.SUCCESS) {
+                    try {
+                        ttsRef?.language = Locale.US
+                    } catch (e: Exception) {
+                        android.util.Log.e("TTS", "Error setting language", e)
+                    }
+                }
+            }
+            tts = ttsRef
+        } catch (e: Exception) {
+            android.util.Log.e("TTS", "Error initializing TextToSpeech", e)
+        }
+
+        onDispose {
+            isDisposed = true
+            try {
+                ttsRef?.stop()
+                ttsRef?.shutdown()
+            } catch (e: Exception) {
+                android.util.Log.e("TTS", "Error shutting down TTS", e)
+            }
+            tts = null
+        }
+    }
 
     LaunchedEffect(deckId) {
         viewModel.loadWords(deckId)
@@ -191,7 +225,12 @@ fun WordListScreen(
                             },
                             onDelete = { viewModel.deleteWord(word.id, deckId) },
                             onPlayPronunciation = {
-                                Toast.makeText(context, "Đang phát âm: ${word.word}", Toast.LENGTH_SHORT).show()
+                                tts?.speak(
+                                    word.word,
+                                    TextToSpeech.QUEUE_FLUSH,
+                                    null,
+                                    word.id
+                                )
                             }
                         )
                     }

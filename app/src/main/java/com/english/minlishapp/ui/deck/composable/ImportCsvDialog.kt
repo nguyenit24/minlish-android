@@ -49,7 +49,7 @@ fun ImportCsvDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isImporting) onDismiss() },
         title = {
             Text(
                 text = "Nhập Từ Vựng Từ CSV",

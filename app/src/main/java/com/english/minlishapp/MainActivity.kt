@@ -47,10 +47,14 @@ class MainActivity : ComponentActivity() {
 
         val deckApiService = RetrofitClient.deckApiService
         val wordApiService = RetrofitClient.wordApiService
+        val systemDeckApiService = RetrofitClient.systemDeckApiService
         val deckRepository = DeckRepository(deckApiService)
         val wordRepository = WordRepository(wordApiService)
+        val systemDeckRepository = com.english.minlishapp.data.repository.SystemDeckRepository(systemDeckApiService)
         val deckViewModel = DeckViewModel(deckRepository, wordRepository, applicationContext)
         val wordViewModel = WordViewModel(wordRepository, deckRepository, applicationContext)
+        val deckSystemViewModel = com.english.minlishapp.ui.decksystem.DeckSystemViewModel(systemDeckRepository, applicationContext)
+        val wordSystemViewModel = com.english.minlishapp.ui.wordsystem.WordSystemViewModel(systemDeckRepository, applicationContext)
 
         setContent {
             MinLishAppTheme {
@@ -58,6 +62,8 @@ class MainActivity : ComponentActivity() {
                     viewModel = viewModel,
                     deckViewModel = deckViewModel,
                     wordViewModel = wordViewModel,
+                    deckSystemViewModel = deckSystemViewModel,
+                    wordSystemViewModel = wordSystemViewModel,
                     onGoogleSignInClick = { triggerGoogleSignIn(viewModel) }
                 )
             }

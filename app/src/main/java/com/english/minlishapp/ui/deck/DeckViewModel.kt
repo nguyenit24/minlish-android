@@ -66,6 +66,10 @@ class DeckViewModel(
         }
     }
 
+    fun clearNewlyCreatedDeckId() {
+        _deckUiState.value = _deckUiState.value.copy(newlyCreatedDeckId = null)
+    }
+
     fun createDeck(name: String, description: String, tags: List<String>) {
         if (name.isBlank()) {
             _deckUiState.value = _deckUiState.value.copy(errorMessage = "Tên bộ từ không được bỏ trống")
@@ -75,9 +79,14 @@ class DeckViewModel(
             _deckUiState.value = _deckUiState.value.copy(isLoading = true)
             try {
                 val token = getAuthToken()
-                deckRepository.createDeck(name, description, tags, token)
-                loadDecks()
-                _deckUiState.value = _deckUiState.value.copy(successMessage = "Tạo bộ từ vựng thành công!")
+                val newDeck = deckRepository.createDeck(name, description, tags, token)
+                val list = deckRepository.getDecks(token)
+                _deckUiState.value = _deckUiState.value.copy(
+                    isLoading = false,
+                    decks = list,
+                    newlyCreatedDeckId = newDeck.id,
+                    successMessage = "Tạo bộ từ vựng thành công!"
+                )
                 delay(1500)
                 _deckUiState.value = _deckUiState.value.copy(successMessage = null)
             } catch (e: Exception) {
@@ -99,8 +108,12 @@ class DeckViewModel(
             try {
                 val token = getAuthToken()
                 deckRepository.updateDeck(id, name, description, tags, token)
-                loadDecks()
-                _deckUiState.value = _deckUiState.value.copy(successMessage = "Cập nhật bộ từ vựng thành công!")
+                val list = deckRepository.getDecks(token)
+                _deckUiState.value = _deckUiState.value.copy(
+                    isLoading = false,
+                    decks = list,
+                    successMessage = "Cập nhật bộ từ vựng thành công!"
+                )
                 delay(1500)
                 _deckUiState.value = _deckUiState.value.copy(successMessage = null)
             } catch (e: Exception) {
@@ -118,8 +131,12 @@ class DeckViewModel(
             try {
                 val token = getAuthToken()
                 deckRepository.deleteDeck(id, token)
-                loadDecks()
-                _deckUiState.value = _deckUiState.value.copy(successMessage = "Đã xóa bộ từ vựng")
+                val list = deckRepository.getDecks(token)
+                _deckUiState.value = _deckUiState.value.copy(
+                    isLoading = false,
+                    decks = list,
+                    successMessage = "Đã xóa bộ từ vựng"
+                )
                 delay(1500)
                 _deckUiState.value = _deckUiState.value.copy(successMessage = null)
             } catch (e: Exception) {
@@ -139,7 +156,7 @@ class DeckViewModel(
     // IMPORT / EXPORT OPERATIONS (SIMULATED)
     // ==========================================
 
-    fun importFromCsv(deckId: String, csvContent: String) {
+    fun importFromCsv(deckId: String, csvContent: String, onSuccess: () -> Unit) {
         if (csvContent.isBlank()) {
             _deckUiState.value = _deckUiState.value.copy(errorMessage = "Dữ liệu CSV không được rỗng")
             return
@@ -193,12 +210,14 @@ class DeckViewModel(
                 }
 
                 wordRepository.importWords(deckId, importedWordsList, token)
-                loadDecks()
+                val list = deckRepository.getDecks(token)
 
                 _deckUiState.value = _deckUiState.value.copy(
                     isImporting = false,
+                    decks = list,
                     successMessage = "Đã nhập thành công ${importedWordsList.size} từ vựng từ CSV!"
                 )
+                onSuccess()
                 delay(2000)
                 _deckUiState.value = _deckUiState.value.copy(successMessage = null)
             } catch (e: Exception) {

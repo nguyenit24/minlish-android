@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -38,6 +39,7 @@ fun DeckListScreen(
     val uiState by viewModel.deckUiState.collectAsState()
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val listState = rememberLazyListState()
 
     var showUpsertDialog by remember { mutableStateOf(false) }
     var selectedDeckForEdit by remember { mutableStateOf<Deck?>(null) }
@@ -64,6 +66,21 @@ fun DeckListScreen(
 
     LaunchedEffect(Unit) {
         viewModel.loadDecks()
+    }
+
+    LaunchedEffect(uiState.newlyCreatedDeckId, uiState.decks, searchQuery) {
+        uiState.newlyCreatedDeckId?.let { deckId ->
+            val filteredDecks = uiState.decks.filter {
+                it.name.contains(searchQuery, ignoreCase = true) ||
+                        it.description.contains(searchQuery, ignoreCase = true) ||
+                        it.tags.any { tag -> tag.contains(searchQuery, ignoreCase = true) }
+            }
+            val index = filteredDecks.indexOfFirst { it.id == deckId }
+            if (index != -1) {
+                listState.animateScrollToItem(index)
+            }
+            viewModel.clearNewlyCreatedDeckId()
+        }
     }
 
     Scaffold(
@@ -187,6 +204,7 @@ fun DeckListScreen(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -238,13 +256,16 @@ fun DeckListScreen(
             deckName = targetDeckForImport!!.name,
             isImporting = uiState.isImporting,
             onDismiss = {
-                showImportDialog = false
-                targetDeckForImport = null
+                if (!uiState.isImporting) {
+                    showImportDialog = false
+                    targetDeckForImport = null
+                }
             },
             onConfirm = { csv ->
-                viewModel.importFromCsv(targetDeckForImport!!.id, csv)
-                showImportDialog = false
-                targetDeckForImport = null
+                viewModel.importFromCsv(targetDeckForImport!!.id, csv) {
+                    showImportDialog = false
+                    targetDeckForImport = null
+                }
             }
         )
     }

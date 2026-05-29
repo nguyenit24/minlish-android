@@ -36,6 +36,7 @@ interface AuthApiService {
 }
 
 object RetrofitClient {
+    
     private const val BASE_URL = "http://196.169.5.69:3000/"
 
     private val retrofit: Retrofit by lazy {
@@ -59,5 +60,9 @@ object RetrofitClient {
 
     val progressApiService: ProgressApiService by lazy {
         retrofit.create(ProgressApiService::class.java)
+    }
+
+    val systemDeckApiService: SystemDeckApiService by lazy {
+        retrofit.create(SystemDeckApiService::class.java)
     }
 }
