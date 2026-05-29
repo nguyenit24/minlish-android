@@ -83,8 +83,14 @@ class WordViewModel(
             try {
                 val token = getAuthToken()
                 wordRepository.addWord(deckId, word, pronunciation, meaning, descriptionEn, example, collocation, relatedWords, note, token)
-                loadWords(deckId)
-                _wordUiState.value = _wordUiState.value.copy(successMessage = "Thêm từ vựng thành công!")
+                val currentDeck = deckRepository.getDecks(token).firstOrNull { it.id == deckId }
+                val list = wordRepository.getWords(deckId, token)
+                _wordUiState.value = _wordUiState.value.copy(
+                    isLoading = false,
+                    currentDeck = currentDeck,
+                    words = list,
+                    successMessage = "Thêm từ vựng thành công!"
+                )
                 delay(1500)
                 _wordUiState.value = _wordUiState.value.copy(successMessage = null)
             } catch (e: Exception) {
@@ -117,8 +123,14 @@ class WordViewModel(
             try {
                 val token = getAuthToken()
                 wordRepository.updateWord(id, deckId, word, pronunciation, meaning, descriptionEn, example, collocation, relatedWords, note, token)
-                loadWords(deckId)
-                _wordUiState.value = _wordUiState.value.copy(successMessage = "Cập nhật từ vựng thành công!")
+                val currentDeck = deckRepository.getDecks(token).firstOrNull { it.id == deckId }
+                val list = wordRepository.getWords(deckId, token)
+                _wordUiState.value = _wordUiState.value.copy(
+                    isLoading = false,
+                    currentDeck = currentDeck,
+                    words = list,
+                    successMessage = "Cập nhật từ vựng thành công!"
+                )
                 delay(1500)
                 _wordUiState.value = _wordUiState.value.copy(successMessage = null)
             } catch (e: Exception) {
@@ -136,8 +148,14 @@ class WordViewModel(
             try {
                 val token = getAuthToken()
                 wordRepository.deleteWord(id, deckId, token)
-                loadWords(deckId)
-                _wordUiState.value = _wordUiState.value.copy(successMessage = "Đã xóa từ vựng")
+                val currentDeck = deckRepository.getDecks(token).firstOrNull { it.id == deckId }
+                val list = wordRepository.getWords(deckId, token)
+                _wordUiState.value = _wordUiState.value.copy(
+                    isLoading = false,
+                    currentDeck = currentDeck,
+                    words = list,
+                    successMessage = "Đã xóa từ vựng"
+                )
                 delay(1500)
                 _wordUiState.value = _wordUiState.value.copy(successMessage = null)
             } catch (e: Exception) {
