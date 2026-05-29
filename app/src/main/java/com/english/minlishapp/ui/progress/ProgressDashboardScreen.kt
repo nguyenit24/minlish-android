@@ -167,10 +167,10 @@ private fun BarChartComponent(
 
     val dateLabel = remember(weeksAgo) {
         val calendar = Calendar.getInstance()
-        calendar.firstDayOfWeek = Calendar.MONDAY
+        calendar.firstDayOfWeek = Calendar.SUNDAY
 
         calendar.add(Calendar.WEEK_OF_YEAR, -weeksAgo)
-        calendar.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+        calendar.set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
         val startOfWeek = calendar.time
 
         calendar.add(Calendar.DAY_OF_WEEK, 6)
