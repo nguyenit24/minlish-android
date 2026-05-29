@@ -1,5 +1,5 @@
 <resources>
     <string name="app_name">MinLishApp</string>
     <!-- Web client ID dùng cho Credential Manager / Google Sign-In -->
-    <string name="google_server_client_id" translatable="false">459342549705-9ap9qut1hg09598cc9bjo2cuqiak2veq.apps.googleusercontent.com</string>
+    <string name="google_server_client_id" translatable="false">645825177106-jq44nihjumdeb4mrhnhllm2bce8h0dii.apps.googleusercontent.com</string>
 </resources>
