@@ -36,8 +36,8 @@ interface AuthApiService {
 }
 
 object RetrofitClient {
-    
-    private const val BASE_URL = "http://196.169.5.69:3000/"
+    // private const val BASE_URL = "http://196.169.5.69:3000/" // Server
+    private const val BASE_URL = "http://10.0.2.2:3000/" // Local Emulator
 
     private val retrofit: Retrofit by lazy {
         Retrofit.Builder()
