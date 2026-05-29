@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "645825177106",
-    "project_id": "minlish-c5f3a",
-    "storage_bucket": "minlish-c5f3a.firebasestorage.app"
+    "project_number": "8657221280",
+    "project_id": "hdn1-76361",
+    "storage_bucket": "hdn1-76361.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:645825177106:android:9a51a1129c3052d8cf1acb",
+        "mobilesdk_app_id": "1:8657221280:android:706146a90f1281458efbc5",
         "android_client_info": {
           "package_name": "com.english.minlishapp"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDevjfwKsbOp_Ygfct6gHbvhPqavMdhw3U"
+          "current_key": "AIzaSyC_kfGV_xc1QQSB0tbUA4UQRGsGFuXlQOQ"
         }
       ],
       "services": {
