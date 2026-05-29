@@ -113,7 +113,7 @@ fun WordListScreen(
                 },
                 actions = {
                     IconButton(onClick = onStartFlashcard) {
-                        Icon(imageVector = Icons.Default.PlayArrow, contentDescription = "Học Flashcard")
+                        Icon(imageVector = Icons.Default.MenuBook, contentDescription = "Học Flashcard")
                     }
                     IconButton(onClick = { viewModel.loadWords(deckId) }) {
                         Icon(imageVector = Icons.Default.Search, contentDescription = "Search")

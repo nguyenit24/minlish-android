@@ -559,13 +559,14 @@ fun AuthRootScreen(
 
                     val wordsToLearn = if (deckId == "today") {
                         val plan = uiState.todayPlan
-                        (plan?.newWords.orEmpty() + plan?.reviewWords.orEmpty())
+                        (plan?.newWords.orEmpty() + plan?.reviewWords.orEmpty() + plan?.completedToday.orEmpty()).sortedBy { it.id }
                     } else {
                         uiState.words
                     }
                     val deckName = if (deckId == "today") "Bài học hôm nay" else (uiState.currentDeck?.name ?: "Flashcard")
 
                     com.english.minlishapp.ui.flashcard.FlashcardScreen(
+                        deckId = deckId,
                         words = wordsToLearn,
                         deckName = deckName,
                         onBack = { navController.popBackStack() },

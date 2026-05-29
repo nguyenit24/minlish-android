@@ -55,5 +55,6 @@ data class ReviewRequest(
 
 data class DailyPlanResponse(
     val newWords: List<Word>,
-    val reviewWords: List<Word>
+    val reviewWords: List<Word>,
+    val completedToday: List<Word> = emptyList()
 )
