@@ -1,6 +1,8 @@
 package com.english.minlishapp.data.network
 
+import com.english.minlishapp.data.model.DeleteWordResponse
 import com.english.minlishapp.data.model.Word
+import com.english.minlishapp.data.model.WordImportResponse
 import retrofit2.Response
 import retrofit2.http.*
 
@@ -28,7 +30,7 @@ interface WordApiService {
     suspend fun deleteWord(
         @Header("Authorization") token: String,
         @Path("id") id: String
-    ): Response<Map<String, String>>
+    ): Response<DeleteWordResponse>
 
     @PUT("api/words/{id}/review")
     suspend fun reviewWord(
@@ -42,7 +44,7 @@ interface WordApiService {
         @Header("Authorization") token: String,
         @Path("deckId") deckId: String,
         @Body words: List<Word>
-    ): Response<Map<String, Any>>
+    ): Response<WordImportResponse>
     @GET("api/words/today")
     suspend fun getTodayWords(
         @Header("Authorization") token: String

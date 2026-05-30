@@ -3,7 +3,7 @@ package com.english.minlishapp.data.model
 import com.google.gson.annotations.SerializedName
 
 data class SystemDeck(
-    @SerializedName("id") val id: String,
+    @SerializedName(value = "_id", alternate = ["id"]) val id: String,
     @SerializedName("name") val name: String,
     @SerializedName("description") val description: String,
     @SerializedName("tags") val tags: List<String> = emptyList(),
@@ -11,7 +11,7 @@ data class SystemDeck(
 )
 
 data class SystemWord(
-    @SerializedName("id") val id: String,
+    @SerializedName(value = "_id", alternate = ["id"]) val id: String,
     @SerializedName("word") val word: String,
     @SerializedName("pronunciation") val pronunciation: String = "",
     @SerializedName("meaning") val meaning: String,
@@ -36,3 +36,14 @@ data class CloneWordsResponse(
     @SerializedName("message") val message: String,
     @SerializedName("count") val count: Int
 )
+
+data class SystemDeckListResponse(
+    @SerializedName("data") val data: List<SystemDeck> = emptyList(),
+    @SerializedName("message") val message: String? = null
+)
+
+data class SystemWordListResponse(
+    @SerializedName("data") val data: List<SystemWord> = emptyList(),
+    @SerializedName("message") val message: String? = null
+)
+

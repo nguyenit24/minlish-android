@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.english.minlishapp.data.repository.SystemDeckRepository
+import com.english.minlishapp.util.extractBackendMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -42,11 +43,22 @@ class DeckSystemViewModel(
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
             try {
                 val token = getAuthToken()
-                val list = repository.getSystemDecks(token)
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    systemDecks = list
-                )
+                val response = repository.getSystemDecks(token)
+                if (response.isSuccessful) {
+                    val list = response.body().orEmpty()
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        systemDecks = list
+                    )
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        errorMessage = extractBackendMessage(
+                            response.errorBody()?.string(),
+                            "Không thể tải bộ từ vựng hệ thống"
+                        )
+                    )
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Lỗi tải bộ từ vựng hệ thống", e)
                 _uiState.value = _uiState.value.copy(
@@ -55,5 +67,9 @@ class DeckSystemViewModel(
                 )
             }
         }
+    }
+
+    fun clearErrorMessage() {
+        _uiState.value = _uiState.value.copy(errorMessage = null)
     }
 }

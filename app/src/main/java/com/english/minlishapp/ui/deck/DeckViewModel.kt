@@ -6,14 +6,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
-import com.english.minlishapp.data.model.Deck
 import com.english.minlishapp.data.model.Word
 import com.english.minlishapp.data.repository.DeckRepository
 import com.english.minlishapp.data.repository.WordRepository
+import com.english.minlishapp.util.extractBackendMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 private const val TAG = "MinLishDeckViewModel"
 
@@ -42,6 +43,10 @@ class DeckViewModel(
         return sharedPrefs.getString("auth_jwt_token", null)
     }
 
+    private fun parseBackendMessage(raw: String?, fallback: String): String {
+        return extractBackendMessage(raw, fallback)
+    }
+
     init {
         loadDecks()
     }
@@ -51,11 +56,22 @@ class DeckViewModel(
             _deckUiState.value = _deckUiState.value.copy(isLoading = true, errorMessage = null)
             try {
                 val token = getAuthToken()
-                val list = deckRepository.getDecks(token)
-                _deckUiState.value = _deckUiState.value.copy(
-                    isLoading = false,
-                    decks = list
-                )
+                val response = deckRepository.getDecks(token)
+                if (response.isSuccessful) {
+                    val list = response.body().orEmpty()
+                    _deckUiState.value = _deckUiState.value.copy(
+                        isLoading = false,
+                        decks = list
+                    )
+                } else {
+                    _deckUiState.value = _deckUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            response.errorBody()?.string(),
+                            "Không thể tải danh sách bộ từ vựng"
+                        )
+                    )
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Lỗi tải bộ từ vựng", e)
                 _deckUiState.value = _deckUiState.value.copy(
@@ -79,16 +95,44 @@ class DeckViewModel(
             _deckUiState.value = _deckUiState.value.copy(isLoading = true)
             try {
                 val token = getAuthToken()
-                val newDeck = deckRepository.createDeck(name, description, tags, token)
-                val list = deckRepository.getDecks(token)
-                _deckUiState.value = _deckUiState.value.copy(
-                    isLoading = false,
-                    decks = list,
-                    newlyCreatedDeckId = newDeck.id,
-                    successMessage = "Tạo bộ từ vựng thành công!"
-                )
-                delay(1500)
-                _deckUiState.value = _deckUiState.value.copy(successMessage = null)
+                val createRes = deckRepository.createDeck(name, description, tags, token)
+                if (createRes.isSuccessful) {
+                    val createdDeck = createRes.body()
+                    if (createdDeck == null) {
+                        _deckUiState.value = _deckUiState.value.copy(
+                            isLoading = false,
+                            errorMessage = "Không thể tạo bộ từ vựng"
+                        )
+                        return@launch
+                    }
+                    val listRes = deckRepository.getDecks(token)
+                    if (listRes.isSuccessful) {
+                        _deckUiState.value = _deckUiState.value.copy(
+                            isLoading = false,
+                            decks = listRes.body().orEmpty(),
+                            newlyCreatedDeckId = createdDeck.id,
+                            successMessage = "Tạo bộ từ vựng thành công!"
+                        )
+                        delay(1500)
+                        _deckUiState.value = _deckUiState.value.copy(successMessage = null)
+                    } else {
+                        _deckUiState.value = _deckUiState.value.copy(
+                            isLoading = false,
+                            errorMessage = parseBackendMessage(
+                                listRes.errorBody()?.string(),
+                                "Không thể tải danh sách bộ từ vựng"
+                            )
+                        )
+                    }
+                } else {
+                    _deckUiState.value = _deckUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            createRes.errorBody()?.string(),
+                            "Không thể tạo bộ từ vựng"
+                        )
+                    )
+                }
             } catch (e: Exception) {
                 _deckUiState.value = _deckUiState.value.copy(
                     isLoading = false,
@@ -107,15 +151,35 @@ class DeckViewModel(
             _deckUiState.value = _deckUiState.value.copy(isLoading = true)
             try {
                 val token = getAuthToken()
-                deckRepository.updateDeck(id, name, description, tags, token)
-                val list = deckRepository.getDecks(token)
-                _deckUiState.value = _deckUiState.value.copy(
-                    isLoading = false,
-                    decks = list,
-                    successMessage = "Cập nhật bộ từ vựng thành công!"
-                )
-                delay(1500)
-                _deckUiState.value = _deckUiState.value.copy(successMessage = null)
+                val updateRes = deckRepository.updateDeck(id, name, description, tags, token)
+                if (updateRes.isSuccessful) {
+                    val listRes = deckRepository.getDecks(token)
+                    if (listRes.isSuccessful) {
+                        _deckUiState.value = _deckUiState.value.copy(
+                            isLoading = false,
+                            decks = listRes.body().orEmpty(),
+                            successMessage = "Cập nhật bộ từ vựng thành công!"
+                        )
+                        delay(1500)
+                        _deckUiState.value = _deckUiState.value.copy(successMessage = null)
+                    } else {
+                        _deckUiState.value = _deckUiState.value.copy(
+                            isLoading = false,
+                            errorMessage = parseBackendMessage(
+                                listRes.errorBody()?.string(),
+                                "Không thể tải danh sách bộ từ vựng"
+                            )
+                        )
+                    }
+                } else {
+                    _deckUiState.value = _deckUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            updateRes.errorBody()?.string(),
+                            "Không thể cập nhật bộ từ vựng"
+                        )
+                    )
+                }
             } catch (e: Exception) {
                 _deckUiState.value = _deckUiState.value.copy(
                     isLoading = false,
@@ -130,15 +194,35 @@ class DeckViewModel(
             _deckUiState.value = _deckUiState.value.copy(isLoading = true)
             try {
                 val token = getAuthToken()
-                deckRepository.deleteDeck(id, token)
-                val list = deckRepository.getDecks(token)
-                _deckUiState.value = _deckUiState.value.copy(
-                    isLoading = false,
-                    decks = list,
-                    successMessage = "Đã xóa bộ từ vựng"
-                )
-                delay(1500)
-                _deckUiState.value = _deckUiState.value.copy(successMessage = null)
+                val deleteRes = deckRepository.deleteDeck(id, token)
+                if (deleteRes.isSuccessful) {
+                    val listRes = deckRepository.getDecks(token)
+                    if (listRes.isSuccessful) {
+                        _deckUiState.value = _deckUiState.value.copy(
+                            isLoading = false,
+                            decks = listRes.body().orEmpty(),
+                            successMessage = "Đã xóa bộ từ vựng"
+                        )
+                        delay(1500)
+                        _deckUiState.value = _deckUiState.value.copy(successMessage = null)
+                    } else {
+                        _deckUiState.value = _deckUiState.value.copy(
+                            isLoading = false,
+                            errorMessage = parseBackendMessage(
+                                listRes.errorBody()?.string(),
+                                "Không thể tải danh sách bộ từ vựng"
+                            )
+                        )
+                    }
+                } else {
+                    _deckUiState.value = _deckUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            deleteRes.errorBody()?.string(),
+                            "Không thể xóa bộ từ vựng"
+                        )
+                    )
+                }
             } catch (e: Exception) {
                 _deckUiState.value = _deckUiState.value.copy(
                     isLoading = false,
@@ -209,12 +293,33 @@ class DeckViewModel(
                     throw Exception("Không thể parse được từ vựng nào hợp lệ.")
                 }
 
-                wordRepository.importWords(deckId, importedWordsList, token)
-                val list = deckRepository.getDecks(token)
+                val importRes = wordRepository.importWords(deckId, importedWordsList, token)
+                if (!importRes.isSuccessful) {
+                    _deckUiState.value = _deckUiState.value.copy(
+                        isImporting = false,
+                        errorMessage = parseBackendMessage(
+                            importRes.errorBody()?.string(),
+                            "Không thể nhập danh sách từ"
+                        )
+                    )
+                    return@launch
+                }
+
+                val listRes = deckRepository.getDecks(token)
+                if (!listRes.isSuccessful) {
+                    _deckUiState.value = _deckUiState.value.copy(
+                        isImporting = false,
+                        errorMessage = parseBackendMessage(
+                            listRes.errorBody()?.string(),
+                            "Không thể tải danh sách bộ từ vựng"
+                        )
+                    )
+                    return@launch
+                }
 
                 _deckUiState.value = _deckUiState.value.copy(
                     isImporting = false,
-                    decks = list,
+                    decks = listRes.body().orEmpty(),
                     successMessage = "Đã nhập thành công ${importedWordsList.size} từ vựng từ CSV!"
                 )
                 onSuccess()
@@ -235,10 +340,28 @@ class DeckViewModel(
             _deckUiState.value = _deckUiState.value.copy(isExporting = true)
             try {
                 val token = getAuthToken()
-                val currentDeck = deckRepository.getDecks(token).firstOrNull { it.id == deckId }
+                val decksRes = deckRepository.getDecks(token)
+                if (!decksRes.isSuccessful) {
+                    throw Exception(
+                        parseBackendMessage(
+                            decksRes.errorBody()?.string(),
+                            "Không thể tải danh sách bộ từ vựng"
+                        )
+                    )
+                }
+                val currentDeck = decksRes.body().orEmpty().firstOrNull { it.id == deckId }
                     ?: throw Exception("Không tìm thấy bộ từ vựng.")
 
-                val wordsList = wordRepository.getWords(deckId, token)
+                val wordsRes = wordRepository.getWords(deckId, token)
+                if (!wordsRes.isSuccessful) {
+                    throw Exception(
+                        parseBackendMessage(
+                            wordsRes.errorBody()?.string(),
+                            "Không thể tải danh sách từ"
+                        )
+                    )
+                }
+                val wordsList = wordsRes.body().orEmpty()
                 if (wordsList.isEmpty()) {
                     throw Exception("Bộ từ vựng hiện đang trống, không thể xuất file.")
                 }

@@ -7,10 +7,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.english.minlishapp.data.repository.SystemDeckRepository
+import com.english.minlishapp.util.extractBackendMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 private const val TAG = "MinLishWordSysVM"
 
@@ -38,13 +40,41 @@ class WordSystemViewModel(
         return sharedPrefs.getString("auth_jwt_token", null)
     }
 
+    private fun parseBackendMessage(raw: String?, fallback: String): String {
+        return extractBackendMessage(raw, fallback)
+    }
+
     fun loadSystemDeckWords(systemDeckId: String) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, systemWords = emptyList())
             try {
                 val token = getAuthToken()
-                val selectedDeck = repository.getSystemDecks(token).find { it.id == systemDeckId }
-                val words = repository.getSystemDeckWords(systemDeckId, token)
+                val decksRes = repository.getSystemDecks(token)
+                if (!decksRes.isSuccessful) {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            decksRes.errorBody()?.string(),
+                            "Không thể tải danh sách bộ từ vựng hệ thống"
+                        )
+                    )
+                    return@launch
+                }
+
+                val wordsRes = repository.getSystemDeckWords(systemDeckId, token)
+                if (!wordsRes.isSuccessful) {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            wordsRes.errorBody()?.string(),
+                            "Không thể tải danh sách từ vựng hệ thống"
+                        )
+                    )
+                    return@launch
+                }
+
+                val selectedDeck = decksRes.body().orEmpty().find { it.id == systemDeckId }
+                val words = wordsRes.body().orEmpty()
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     selectedSystemDeck = selectedDeck,
@@ -66,13 +96,23 @@ class WordSystemViewModel(
             try {
                 val token = getAuthToken()
                 val response = repository.cloneSystemDeck(systemDeckId, token)
-                _uiState.value = _uiState.value.copy(
-                    isActionLoading = false,
-                    successMessage = response.message
-                )
-                onSuccess()
-                delay(1500)
-                _uiState.value = _uiState.value.copy(successMessage = null)
+                if (response.isSuccessful) {
+                    _uiState.value = _uiState.value.copy(
+                        isActionLoading = false,
+                        successMessage = response.body()?.message
+                    )
+                    onSuccess()
+                    delay(1500)
+                    _uiState.value = _uiState.value.copy(successMessage = null)
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isActionLoading = false,
+                        errorMessage = parseBackendMessage(
+                            response.errorBody()?.string(),
+                            "Không thể sao chép bộ từ vựng hệ thống"
+                        )
+                    )
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Lỗi sao chép bộ từ vựng hệ thống", e)
                 _uiState.value = _uiState.value.copy(
@@ -93,13 +133,23 @@ class WordSystemViewModel(
             try {
                 val token = getAuthToken()
                 val response = repository.cloneSystemWords(targetDeckId, systemWordIds, token)
-                _uiState.value = _uiState.value.copy(
-                    isActionLoading = false,
-                    successMessage = response.message
-                )
-                onSuccess()
-                delay(1500)
-                _uiState.value = _uiState.value.copy(successMessage = null)
+                if (response.isSuccessful) {
+                    _uiState.value = _uiState.value.copy(
+                        isActionLoading = false,
+                        successMessage = response.body()?.message
+                    )
+                    onSuccess()
+                    delay(1500)
+                    _uiState.value = _uiState.value.copy(successMessage = null)
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isActionLoading = false,
+                        errorMessage = parseBackendMessage(
+                            response.errorBody()?.string(),
+                            "Không thể nhập các từ vựng hệ thống đã chọn"
+                        )
+                    )
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Lỗi nhập các từ vựng hệ thống đã chọn", e)
                 _uiState.value = _uiState.value.copy(
