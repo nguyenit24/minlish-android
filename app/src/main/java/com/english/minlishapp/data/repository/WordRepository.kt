@@ -1,23 +1,17 @@
 package com.english.minlishapp.data.repository
 
+import com.english.minlishapp.data.model.DeleteWordResponse
 import com.english.minlishapp.data.model.Word
+import com.english.minlishapp.data.model.WordImportResponse
 import com.english.minlishapp.data.network.WordApiService
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.util.UUID
+import retrofit2.Response
 
 class WordRepository(
     private val apiService: WordApiService
 ) {
-    suspend fun getWords(deckId: String, token: String? = null): List<Word> =
-        withContext(Dispatchers.IO) {
-            val response = apiService.getWords("Bearer $token", deckId)
-            if (response.isSuccessful) {
-                return@withContext response.body() ?: emptyList()
-            } else {
-                throw Exception(response.errorBody()?.string() ?: "Không thể tải danh sách từ")
-            }
-        }
+    suspend fun getWords(deckId: String, token: String? = null): Response<List<Word>> =
+        apiService.getWords("Bearer $token", deckId)
 
     suspend fun addWord(
         deckId: String,
@@ -30,7 +24,7 @@ class WordRepository(
         relatedWords: String,
         note: String,
         token: String? = null
-    ): Word = withContext(Dispatchers.IO) {
+    ): Response<Word> {
         val newWord = Word(
             id = UUID.randomUUID().toString(),
             deckId = deckId,
@@ -45,12 +39,7 @@ class WordRepository(
             createdAt = System.currentTimeMillis()
         )
 
-        val response = apiService.addWord("Bearer $token", newWord)
-        if (response.isSuccessful && response.body() != null) {
-            return@withContext response.body()!!
-        } else {
-            throw Exception(response.errorBody()?.string() ?: "Không thể thêm từ mới")
-        }
+        return apiService.addWord("Bearer $token", newWord)
     }
 
     suspend fun updateWord(
@@ -65,7 +54,7 @@ class WordRepository(
         relatedWords: String,
         note: String,
         token: String? = null
-    ): Word = withContext(Dispatchers.IO) {
+    ): Response<Word> {
         val updatedWord = Word(
             id = id,
             deckId = deckId,
@@ -79,50 +68,31 @@ class WordRepository(
             note = note,
             createdAt = System.currentTimeMillis()
         )
-        val response = apiService.updateWord("Bearer $token", id, updatedWord)
-        if (response.isSuccessful && response.body() != null) {
-            return@withContext response.body()!!
-        } else {
-            throw Exception(response.errorBody()?.string() ?: "Không thể cập nhật từ vựng")
-        }
+        return apiService.updateWord("Bearer $token", id, updatedWord)
     }
 
-    suspend fun deleteWord(wordId: String, deckId: String, token: String?): Boolean =
-        withContext(Dispatchers.IO) {
-            val authHeader = "Bearer $token"
-            val response = apiService.deleteWord(authHeader, wordId)
-            return@withContext response.isSuccessful
-        }
+    suspend fun deleteWord(wordId: String, deckId: String, token: String?): Response<DeleteWordResponse> {
+        val authHeader = "Bearer $token"
+        return apiService.deleteWord(authHeader, wordId)
+    }
 
-    suspend fun reviewWord(deckId: String, wordId: String, quality: Int, token: String?): Word? =
-        withContext(Dispatchers.IO) {
-            val authHeader = "Bearer $token"
-            val response = apiService.reviewWord(authHeader, wordId, com.english.minlishapp.data.network.ReviewRequest(quality))
-            if (response.isSuccessful) {
-                return@withContext response.body()
-            }
-            return@withContext null
-        }
+    suspend fun reviewWord(deckId: String, wordId: String, quality: Int, token: String?): Response<Word> {
+        val authHeader = "Bearer $token"
+        return apiService.reviewWord(authHeader, wordId, com.english.minlishapp.data.network.ReviewRequest(quality))
+    }
 
-    suspend fun importWords(deckId: String, newWords: List<Word>, token: String? = null): Boolean =
-        withContext(Dispatchers.IO) {
-            val wordsToInsert = newWords.map {
-                it.copy(
-                    id = UUID.randomUUID().toString(),
-                    deckId = deckId,
-                    createdAt = System.currentTimeMillis()
-                )
-            }
-            val response = apiService.importWords("Bearer $token", deckId, wordsToInsert)
-            return@withContext response.isSuccessful
+    suspend fun importWords(deckId: String, newWords: List<Word>, token: String? = null): Response<WordImportResponse> {
+        val wordsToInsert = newWords.map {
+            it.copy(
+                id = UUID.randomUUID().toString(),
+                deckId = deckId,
+                createdAt = System.currentTimeMillis()
+            )
         }
+        return apiService.importWords("Bearer $token", deckId, wordsToInsert)
+    }
 
-    suspend fun getTodayWords(token: String?): com.english.minlishapp.data.network.DailyPlanResponse? =
-        withContext(Dispatchers.IO) {
-            val response = apiService.getTodayWords("Bearer $token")
-            if (response.isSuccessful) {
-                return@withContext response.body()
-            }
-            return@withContext null
-        }
+    suspend fun getTodayWords(token: String?): Response<com.english.minlishapp.data.network.DailyPlanResponse> {
+        return apiService.getTodayWords("Bearer $token")
+    }
 }
