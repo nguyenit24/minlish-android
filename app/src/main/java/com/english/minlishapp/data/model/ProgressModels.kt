@@ -5,7 +5,8 @@ data class DashboardStats(
     val totalWords: Int,
     val currentStreak: Int,
     val accuracyPercentage: Int,
-    val estimatedLevel: String // Beginner / Intermediate / Advanced
+    val estimatedLevel: String, // Beginner / Intermediate / Advanced
+    val badges: List<String> = emptyList()
 )
 
 data class DailyActivity(

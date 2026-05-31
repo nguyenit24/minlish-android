@@ -55,6 +55,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.0")
     implementation("androidx.navigation:navigation-compose:2.8.0")
 
+    // Image loading for Compose
+    implementation("io.coil-kt:coil-compose:2.4.0")
+
     // --- RETROFIT (KẾT NỐI MẠNG) & GSON (CHUYỂN ĐỔI JSON) ---
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")

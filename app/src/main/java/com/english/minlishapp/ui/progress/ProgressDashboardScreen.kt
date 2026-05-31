@@ -30,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.english.minlishapp.data.network.RetrofitClient
 import com.english.minlishapp.data.model.DashboardStats
 import com.english.minlishapp.data.model.DailyActivity
 import com.english.minlishapp.ui.theme.MinLishAppTheme
@@ -91,7 +93,11 @@ fun ProgressDashboardScreen(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
+
                         StatsGrid(state.stats)
+
+                        // Badges row: placed below stats and above the daily activity chart
+                        BadgesRow(stats = state.stats)
 
                         Text(
                             text = "Hoạt động hàng ngày (Số từ đã ôn)",
@@ -342,5 +348,35 @@ private fun CoverageLegend(color: Color, label: String, value: Int) {
 fun ProgressDashboardPreview() {
     MinLishAppTheme {
         Box(modifier = Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun BadgesRow(stats: com.english.minlishapp.data.model.DashboardStats) {
+    val badges = stats.badges
+    if (badges.isEmpty()) return
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "Huy hiệu",
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+        )
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                badges.forEach { id ->
+                val imageUrl = if (id.startsWith("http")) id else "${RetrofitClient.BASE_URL}badges/$id.png"
+                Card(
+                    modifier = Modifier.padding(end = 8.dp),
+                    shape = MaterialTheme.shapes.small,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = id,
+                        modifier = Modifier.size(48.dp).padding(6.dp)
+                    )
+                }
+            }
+        }
     }
 }
