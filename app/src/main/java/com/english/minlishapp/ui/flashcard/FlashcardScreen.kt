@@ -32,17 +32,59 @@ import com.english.minlishapp.data.model.Word
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FlashcardScreen(
+    deckId: String,
     words: List<Word>,
     deckName: String,
     onBack: () -> Unit,
     onReview: (wordId: String, quality: Int) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val sharedPrefs = remember { 
+        context.getSharedPreferences("flashcard_prefs", android.content.Context.MODE_PRIVATE) 
+    }
+
     var currentIndex by remember { mutableStateOf(0) }
     var isFlipped by remember { mutableStateOf(false) }
     var isFinished by remember { mutableStateOf(false) }
+    var showResumeDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        val savedIndex = sharedPrefs.getInt("saved_index_$deckId", 0)
+        if (savedIndex > 0 && savedIndex < words.size) {
+            showResumeDialog = true
+        }
+    }
 
     LaunchedEffect(currentIndex) {
         isFlipped = false
+        if (currentIndex > 0 && !isFinished) {
+            sharedPrefs.edit().putInt("saved_index_$deckId", currentIndex).apply()
+        }
+    }
+
+    if (showResumeDialog) {
+        AlertDialog(
+            onDismissRequest = { /* force user to choose */ },
+            title = { Text("Tiếp tục học?", fontWeight = FontWeight.Bold) },
+            text = { Text("Bạn đang học dở bộ từ này. Bạn muốn học tiếp hay bắt đầu lại từ đầu?") },
+            confirmButton = {
+                Button(onClick = {
+                    currentIndex = sharedPrefs.getInt("saved_index_$deckId", 0)
+                    showResumeDialog = false
+                }) {
+                    Text("Học tiếp")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = {
+                    currentIndex = 0
+                    sharedPrefs.edit().putInt("saved_index_$deckId", 0).apply()
+                    showResumeDialog = false
+                }) {
+                    Text("Học lại từ đầu")
+                }
+            }
+        )
     }
 
     if (words.isEmpty()) {
@@ -51,6 +93,9 @@ fun FlashcardScreen(
     }
 
     if (isFinished) {
+        LaunchedEffect(Unit) {
+            sharedPrefs.edit().putInt("saved_index_$deckId", 0).apply()
+        }
         FlashcardFinishedScreen(
             totalCards = words.size,
             deckName = deckName,

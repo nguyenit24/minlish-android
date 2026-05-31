@@ -37,3 +37,4 @@ data class AuthResponse(
 data class FcmTokenRequest(
     val token: String
 )
+

@@ -11,5 +11,6 @@ data class DeckUiState(
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val isImporting: Boolean = false,
-    val isExporting: Boolean = false
+    val isExporting: Boolean = false,
+    val newlyCreatedDeckId: String? = null
 )

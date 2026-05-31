@@ -6,13 +6,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
-import com.english.minlishapp.data.model.Word
 import com.english.minlishapp.data.repository.DeckRepository
 import com.english.minlishapp.data.repository.WordRepository
+import com.english.minlishapp.util.extractBackendMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 private const val TAG = "MinLishWordViewModel"
 
@@ -41,13 +42,45 @@ class WordViewModel(
         return sharedPrefs.getString("auth_jwt_token", null)
     }
 
+    private fun parseBackendMessage(raw: String?, fallback: String): String {
+        return extractBackendMessage(raw, fallback)
+    }
+
     fun loadWords(deckId: String) {
         viewModelScope.launch {
             _wordUiState.value = _wordUiState.value.copy(isLoading = true, errorMessage = null)
             try {
                 val token = getAuthToken()
-                val currentDeck = deckRepository.getDecks(token).firstOrNull { it.id == deckId }
-                val list = wordRepository.getWords(deckId, token)
+                val decksRes: retrofit2.Response<List<com.english.minlishapp.data.model.Deck>> =
+                    deckRepository.getDecks(token)
+                if (!decksRes.isSuccessful) {
+                    _wordUiState.value = _wordUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            decksRes.errorBody()?.string(),
+                            "Không thể tải danh sách bộ từ vựng"
+                        )
+                    )
+                    return@launch
+                }
+
+                val wordsRes: retrofit2.Response<List<com.english.minlishapp.data.model.Word>> =
+                    wordRepository.getWords(deckId, token)
+                if (!wordsRes.isSuccessful) {
+                    val message = parseBackendMessage(
+                        wordsRes.errorBody()?.string(),
+                        "Không thể tải danh sách từ vựng"
+                    )
+                    _wordUiState.value = _wordUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = message
+                    )
+                    return@launch
+                }
+
+                val decks = decksRes.body() ?: emptyList()
+                val currentDeck = decks.firstOrNull { it.id == deckId }
+                val list = wordsRes.body() ?: emptyList()
                 _wordUiState.value = _wordUiState.value.copy(
                     isLoading = false,
                     currentDeck = currentDeck,
@@ -82,9 +115,41 @@ class WordViewModel(
             _wordUiState.value = _wordUiState.value.copy(isLoading = true)
             try {
                 val token = getAuthToken()
-                wordRepository.addWord(deckId, word, pronunciation, meaning, descriptionEn, example, collocation, relatedWords, note, token)
-                loadWords(deckId)
-                _wordUiState.value = _wordUiState.value.copy(successMessage = "Thêm từ vựng thành công!")
+                val addRes = wordRepository.addWord(deckId, word, pronunciation, meaning, descriptionEn, example, collocation, relatedWords, note, token)
+                if (!addRes.isSuccessful) {
+                    _wordUiState.value = _wordUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            addRes.errorBody()?.string(),
+                            "Không thể thêm từ mới"
+                        )
+                    )
+                    return@launch
+                }
+
+                val decksRes: retrofit2.Response<List<com.english.minlishapp.data.model.Deck>> =
+                    deckRepository.getDecks(token)
+                val wordsRes: retrofit2.Response<List<com.english.minlishapp.data.model.Word>> =
+                    wordRepository.getWords(deckId, token)
+                if (!decksRes.isSuccessful || !wordsRes.isSuccessful) {
+                    _wordUiState.value = _wordUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            (if (!decksRes.isSuccessful) decksRes.errorBody() else wordsRes.errorBody())?.string(),
+                            "Không thể tải lại dữ liệu"
+                        )
+                    )
+                    return@launch
+                }
+
+                val decks = decksRes.body() ?: emptyList()
+                val words = wordsRes.body() ?: emptyList()
+                _wordUiState.value = _wordUiState.value.copy(
+                    isLoading = false,
+                    currentDeck = decks.firstOrNull { it.id == deckId },
+                    words = words,
+                    successMessage = "Thêm từ vựng thành công!"
+                )
                 delay(1500)
                 _wordUiState.value = _wordUiState.value.copy(successMessage = null)
             } catch (e: Exception) {
@@ -116,9 +181,41 @@ class WordViewModel(
             _wordUiState.value = _wordUiState.value.copy(isLoading = true)
             try {
                 val token = getAuthToken()
-                wordRepository.updateWord(id, deckId, word, pronunciation, meaning, descriptionEn, example, collocation, relatedWords, note, token)
-                loadWords(deckId)
-                _wordUiState.value = _wordUiState.value.copy(successMessage = "Cập nhật từ vựng thành công!")
+                val updateRes = wordRepository.updateWord(id, deckId, word, pronunciation, meaning, descriptionEn, example, collocation, relatedWords, note, token)
+                if (!updateRes.isSuccessful) {
+                    _wordUiState.value = _wordUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            updateRes.errorBody()?.string(),
+                            "Không thể cập nhật từ vựng"
+                        )
+                    )
+                    return@launch
+                }
+
+                val decksRes: retrofit2.Response<List<com.english.minlishapp.data.model.Deck>> =
+                    deckRepository.getDecks(token)
+                val wordsRes: retrofit2.Response<List<com.english.minlishapp.data.model.Word>> =
+                    wordRepository.getWords(deckId, token)
+                if (!decksRes.isSuccessful || !wordsRes.isSuccessful) {
+                    _wordUiState.value = _wordUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            (if (!decksRes.isSuccessful) decksRes.errorBody() else wordsRes.errorBody())?.string(),
+                            "Không thể tải lại dữ liệu"
+                        )
+                    )
+                    return@launch
+                }
+
+                val decks = decksRes.body() ?: emptyList()
+                val words = wordsRes.body() ?: emptyList()
+                _wordUiState.value = _wordUiState.value.copy(
+                    isLoading = false,
+                    currentDeck = decks.firstOrNull { it.id == deckId },
+                    words = words,
+                    successMessage = "Cập nhật từ vựng thành công!"
+                )
                 delay(1500)
                 _wordUiState.value = _wordUiState.value.copy(successMessage = null)
             } catch (e: Exception) {
@@ -135,9 +232,41 @@ class WordViewModel(
             _wordUiState.value = _wordUiState.value.copy(isLoading = true)
             try {
                 val token = getAuthToken()
-                wordRepository.deleteWord(id, deckId, token)
-                loadWords(deckId)
-                _wordUiState.value = _wordUiState.value.copy(successMessage = "Đã xóa từ vựng")
+                val deleteRes = wordRepository.deleteWord(id, deckId, token)
+                if (!deleteRes.isSuccessful) {
+                    _wordUiState.value = _wordUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            deleteRes.errorBody()?.string(),
+                            "Không thể xóa từ vựng"
+                        )
+                    )
+                    return@launch
+                }
+
+                val decksRes: retrofit2.Response<List<com.english.minlishapp.data.model.Deck>> =
+                    deckRepository.getDecks(token)
+                val wordsRes: retrofit2.Response<List<com.english.minlishapp.data.model.Word>> =
+                    wordRepository.getWords(deckId, token)
+                if (!decksRes.isSuccessful || !wordsRes.isSuccessful) {
+                    _wordUiState.value = _wordUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            (if (!decksRes.isSuccessful) decksRes.errorBody() else wordsRes.errorBody())?.string(),
+                            "Không thể tải lại dữ liệu"
+                        )
+                    )
+                    return@launch
+                }
+
+                val decks = decksRes.body() ?: emptyList()
+                val words = wordsRes.body() ?: emptyList()
+                _wordUiState.value = _wordUiState.value.copy(
+                    isLoading = false,
+                    currentDeck = decks.firstOrNull { it.id == deckId },
+                    words = words,
+                    successMessage = "Đã xóa từ vựng"
+                )
                 delay(1500)
                 _wordUiState.value = _wordUiState.value.copy(successMessage = null)
             } catch (e: Exception) {
@@ -153,14 +282,24 @@ class WordViewModel(
         viewModelScope.launch {
             try {
                 val token = getAuthToken()
-                val updatedWord = wordRepository.reviewWord(deckId, wordId, quality, token)
-                if (updatedWord != null) {
+                val reviewRes = wordRepository.reviewWord(deckId, wordId, quality, token)
+                if (reviewRes.isSuccessful) {
+                    val updatedWord = reviewRes.body()
                     val currentWords = _wordUiState.value.words.toMutableList()
-                    val index = currentWords.indexOfFirst { it.id == wordId }
-                    if (index != -1) {
-                        currentWords[index] = updatedWord
-                        _wordUiState.value = _wordUiState.value.copy(words = currentWords)
+                    if (updatedWord != null) {
+                        val index = currentWords.indexOfFirst { it.id == wordId }
+                        if (index != -1) {
+                            currentWords[index] = updatedWord
+                            _wordUiState.value = _wordUiState.value.copy(words = currentWords)
+                        }
                     }
+                } else {
+                    _wordUiState.value = _wordUiState.value.copy(
+                        errorMessage = parseBackendMessage(
+                            reviewRes.errorBody()?.string(),
+                            "Không thể cập nhật tiến độ học"
+                        )
+                    )
                 }
                 onComplete()
             } catch (e: Exception) {
@@ -181,11 +320,21 @@ class WordViewModel(
             _wordUiState.value = _wordUiState.value.copy(isLoading = true, errorMessage = null)
             try {
                 val token = getAuthToken()
-                val plan = wordRepository.getTodayWords(token)
-                _wordUiState.value = _wordUiState.value.copy(
-                    isLoading = false,
-                    todayPlan = plan
-                )
+                val planRes = wordRepository.getTodayWords(token)
+                if (planRes.isSuccessful) {
+                    _wordUiState.value = _wordUiState.value.copy(
+                        isLoading = false,
+                        todayPlan = planRes.body()
+                    )
+                } else {
+                    _wordUiState.value = _wordUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = parseBackendMessage(
+                            planRes.errorBody()?.string(),
+                            "Không thể tải bài học hôm nay"
+                        )
+                    )
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Lỗi tải bài học hôm nay", e)
                 _wordUiState.value = _wordUiState.value.copy(

@@ -1,6 +1,7 @@
 package com.english.minlishapp.data.network
 
 import com.english.minlishapp.data.model.Deck
+import com.english.minlishapp.data.model.DeleteDeckResponse
 import retrofit2.Response
 import retrofit2.http.*
 
@@ -27,5 +28,5 @@ interface DeckApiService {
     suspend fun deleteDeck(
         @Header("Authorization") token: String,
         @Path("id") id: String
-    ): Response<Map<String, String>>
+    ): Response<DeleteDeckResponse>
 }

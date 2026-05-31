@@ -114,7 +114,7 @@ fun WordItemCard(
                         .padding(top = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
                     if (word.descriptionEn.isNotBlank()) {
                         DetailSection(label = "Định nghĩa (English):", content = word.descriptionEn)

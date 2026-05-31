@@ -48,6 +48,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.english.minlishapp.ui.main.MainScreen
+import com.english.minlishapp.ui.decksystem.DeckSystemScreen
 import com.english.minlishapp.ui.deck.DeckScreen
 import com.english.minlishapp.ui.deck.DeckViewModel
 import com.english.minlishapp.ui.word.WordViewModel
@@ -63,6 +64,8 @@ private object AuthRoute {
     const val VOCABULARY_DECKS = "vocabulary_decks"
     const val VOCABULARY_WORDS = "vocabulary_words/{deckId}"
     const val FLASHCARD = "flashcard/{deckId}"
+    const val SYSTEM_DECKS = "system_decks"
+    const val SYSTEM_VOCABULARY_WORDS = "system_deck_words/{systemDeckId}"
 }
 
 private data class AuthBannerState(
@@ -80,6 +83,8 @@ fun AuthRootScreen(
     viewModel: AuthViewModel,
     deckViewModel: DeckViewModel,
     wordViewModel: WordViewModel,
+    deckSystemViewModel: com.english.minlishapp.ui.decksystem.DeckSystemViewModel,
+    wordSystemViewModel: com.english.minlishapp.ui.wordsystem.WordSystemViewModel,
     onGoogleSignInClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -466,6 +471,7 @@ fun AuthRootScreen(
                         onOpenProfile = { navController.navigate(AuthRoute.PROFILE) { launchSingleTop = true } },
                         onOpenProgress = { navController.navigate(AuthRoute.PROGRESS) { launchSingleTop = true } },
                         onOpenVocabulary = { navController.navigate(AuthRoute.VOCABULARY_DECKS) { launchSingleTop = true } },
+                        onOpenSystemDecks = { navController.navigate(AuthRoute.SYSTEM_DECKS) { launchSingleTop = true } },
                         onStartTodayLesson = { navController.navigate("flashcard/today") { launchSingleTop = true } },
                         onLogout = {
                             viewModel.logout()
@@ -489,6 +495,16 @@ fun AuthRootScreen(
                                 }
                             }
                         }
+                    )
+                }
+
+                composable(AuthRoute.SYSTEM_DECKS) {
+                    DeckSystemScreen(
+                        viewModel = deckSystemViewModel,
+                        onSystemDeckClick = { deckId ->
+                            navController.navigate("system_deck_words/$deckId") { launchSingleTop = true }
+                        },
+                        onBack = { navController.popBackStack() }
                     )
                 }
 
@@ -524,19 +540,33 @@ fun AuthRootScreen(
                     )
                 }
 
+                composable(
+                    route = "system_deck_words/{systemDeckId}",
+                    arguments = listOf(androidx.navigation.navArgument("systemDeckId") { type = androidx.navigation.NavType.StringType })
+                ) { backStackEntry ->
+                    val systemDeckId = backStackEntry.arguments?.getString("systemDeckId").orEmpty()
+                    com.english.minlishapp.ui.wordsystem.WordSystemWordsScreen(
+                        systemDeckId = systemDeckId,
+                        systemDeckViewModel = wordSystemViewModel,
+                        deckViewModel = deckViewModel,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+
                 composable(AuthRoute.FLASHCARD) { backStackEntry ->
                     val uiState by wordViewModel.wordUiState.collectAsState()
                     val deckId = backStackEntry.arguments?.getString("deckId").orEmpty()
 
                     val wordsToLearn = if (deckId == "today") {
                         val plan = uiState.todayPlan
-                        (plan?.newWords.orEmpty() + plan?.reviewWords.orEmpty())
+                        (plan?.newWords.orEmpty() + plan?.reviewWords.orEmpty() + plan?.completedToday.orEmpty()).sortedBy { it.id }
                     } else {
                         uiState.words
                     }
                     val deckName = if (deckId == "today") "Bài học hôm nay" else (uiState.currentDeck?.name ?: "Flashcard")
 
                     com.english.minlishapp.ui.flashcard.FlashcardScreen(
+                        deckId = deckId,
                         words = wordsToLearn,
                         deckName = deckName,
                         onBack = { navController.popBackStack() },

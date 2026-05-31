@@ -60,4 +60,8 @@ object RetrofitClient {
     val progressApiService: ProgressApiService by lazy {
         retrofit.create(ProgressApiService::class.java)
     }
+
+    val systemDeckApiService: SystemDeckApiService by lazy {
+        retrofit.create(SystemDeckApiService::class.java)
+    }
 }
