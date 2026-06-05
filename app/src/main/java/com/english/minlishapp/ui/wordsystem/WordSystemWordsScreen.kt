@@ -55,7 +55,6 @@ fun WordSystemWordsScreen(
     var bannerCounter by remember { mutableIntStateOf(0) }
     var bannerState by remember { mutableStateOf<BannerState?>(null) }
 
-    // TextToSpeech setup
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     DisposableEffect(context) {
         var isDisposed = false
@@ -89,7 +88,7 @@ fun WordSystemWordsScreen(
 
     LaunchedEffect(systemDeckId) {
         systemDeckViewModel.loadSystemDeckWords(systemDeckId)
-        deckViewModel.loadDecks() // Load personal decks to be ready for selection
+        deckViewModel.loadDecks()
     }
 
     LaunchedEffect(uiState.successMessage, uiState.errorMessage) {
@@ -188,7 +187,6 @@ fun WordSystemWordsScreen(
                     .padding(innerPadding)
                     .background(MaterialTheme.colorScheme.background)
             ) {
-                // Search Bar & Action Buttons
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
@@ -212,7 +210,6 @@ fun WordSystemWordsScreen(
                     )
                 )
 
-                // Clone Full Deck Panel
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -244,7 +241,7 @@ fun WordSystemWordsScreen(
                         Button(
                             onClick = {
                                 systemDeckViewModel.cloneSystemDeck(systemDeckId) {
-                                    deckViewModel.loadDecks() // Refresh decks
+                                    deckViewModel.loadDecks()
                                 }
                             },
                             enabled = !uiState.isActionLoading
@@ -361,7 +358,7 @@ fun WordSystemWordsScreen(
             onConfirm = { targetDeckId ->
                 systemDeckViewModel.cloneSystemWords(targetDeckId, selectedWordIds) {
                     selectedWordIds.clear()
-                    deckViewModel.loadDecks() // Refresh
+                    deckViewModel.loadDecks()
                     showDeckSelectionDialog = false
                 }
             }
