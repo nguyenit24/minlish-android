@@ -46,7 +46,6 @@ fun WordListScreen(
     var bannerCounter by remember { mutableIntStateOf(0) }
     var bannerState by remember { mutableStateOf<BannerState?>(null) }
 
-    // TextToSpeech setup
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     DisposableEffect(context) {
         var isDisposed = false

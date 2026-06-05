@@ -55,7 +55,6 @@ fun SystemWordItemCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Checkbox
                 Checkbox(
                     checked = isChecked,
                     onCheckedChange = onCheckedChange

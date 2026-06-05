@@ -17,16 +17,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.english.minlishapp.data.model.Deck
 import com.english.minlishapp.ui.deck.composable.DeckItemCard
 import com.english.minlishapp.ui.deck.composable.DeckUpsertDialog
-import com.english.minlishapp.ui.deck.composable.ExportCsvDialog
 import com.english.minlishapp.ui.deck.composable.ImportCsvDialog
 import com.english.minlishapp.ui.composable.MessageBanner
 import com.english.minlishapp.ui.composable.BannerState
@@ -41,7 +41,6 @@ fun DeckListScreen(
 ) {
     val uiState by viewModel.deckUiState.collectAsState()
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
     val listState = rememberLazyListState()
 
     var showUpsertDialog by remember { mutableStateOf(false) }
@@ -50,9 +49,23 @@ fun DeckListScreen(
     var showImportDialog by remember { mutableStateOf(false) }
     var targetDeckForImport by remember { mutableStateOf<Deck?>(null) }
 
-    var showExportDialog by remember { mutableStateOf(false) }
-    var exportedCsvText by remember { mutableStateOf("") }
-    var exportedDeckName by remember { mutableStateOf("") }
+    var exportedCsvText by rememberSaveable { mutableStateOf("") }
+    var exportedDeckName by rememberSaveable { mutableStateOf("") }
+
+    val createDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        uri?.let {
+            try {
+                context.contentResolver.openOutputStream(it)?.use { outputStream ->
+                    outputStream.write(exportedCsvText.toByteArray(Charsets.UTF_8))
+                    Toast.makeText(context, "Xuất file CSV thành công!", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "Lỗi lưu file: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     var searchQuery by remember { mutableStateOf("") }
 
@@ -240,12 +253,12 @@ fun DeckListScreen(
                                     showImportDialog = true
                                 },
                                 onExportCsv = {
-                                    viewModel.exportDeckToCsv(deck.id) { name, csv ->
-                                        exportedDeckName = name
-                                        exportedCsvText = csv
-                                        showExportDialog = true
-                                    }
-                                }
+                                     viewModel.exportDeckToCsv(deck.id) { name, csv ->
+                                         exportedDeckName = name
+                                         exportedCsvText = csv
+                                         createDocumentLauncher.launch("$name.csv")
+                                     }
+                                 }
                             )
                         }
                     }
@@ -309,15 +322,5 @@ fun DeckListScreen(
         )
     }
 
-    if (showExportDialog) {
-        ExportCsvDialog(
-            deckName = exportedDeckName,
-            csvText = exportedCsvText,
-            onDismiss = { showExportDialog = false },
-            onCopy = {
-                clipboardManager.setText(AnnotatedString(exportedCsvText))
-                Toast.makeText(context, "Đã sao chép nội dung CSV vào clipboard!", Toast.LENGTH_SHORT).show()
-            }
-        )
-    }
+
 }
