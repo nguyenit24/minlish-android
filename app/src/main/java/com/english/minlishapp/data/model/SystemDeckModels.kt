@@ -37,13 +37,4 @@ data class CloneWordsResponse(
     @SerializedName("count") val count: Int
 )
 
-data class SystemDeckListResponse(
-    @SerializedName("data") val data: List<SystemDeck> = emptyList(),
-    @SerializedName("message") val message: String? = null
-)
-
-data class SystemWordListResponse(
-    @SerializedName("data") val data: List<SystemWord> = emptyList(),
-    @SerializedName("message") val message: String? = null
-)
 

@@ -24,16 +24,6 @@ data class SrsData(
     @SerializedName("nextReview") val nextReview: Long = 0L
 )
 
-data class WordListResponse(
-    @SerializedName("data") val data: List<Word> = emptyList(),
-    @SerializedName("message") val message: String? = null
-)
-
-data class WordResponse(
-    @SerializedName("data") val data: Word? = null,
-    @SerializedName("message") val message: String? = null
-)
-
 data class WordImportResponse(
     @SerializedName("success") val success: Boolean = false,
     @SerializedName("message") val message: String? = null,

@@ -10,17 +10,6 @@ data class Deck(
     @SerializedName("createdAt") val createdAt: Long = System.currentTimeMillis(),
     @SerializedName("wordCount") val wordCount: Int = 0
 )
-
-data class DeckListResponse(
-    @SerializedName("data") val data: List<Deck> = emptyList(),
-    @SerializedName("message") val message: String? = null
-)
-
-data class DeckResponse(
-    @SerializedName("data") val data: Deck? = null,
-    @SerializedName("message") val message: String? = null
-)
-
 data class DeleteDeckResponse(
     @SerializedName("message") val message: String? = null
 )
